@@ -12,13 +12,17 @@ export function setUnauthorizedHandler(fn) {
   onUnauthorized = fn
 }
 
+// En production, l'API peut être hébergée séparément (ex. https://api.example.com).
+// En développement, l'URL reste relative et passe par le proxy Vite.
+const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
 export async function api(path, { method = 'GET', body, signal } = {}) {
   let res
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${apiBaseUrl}/api${path}`, {
       method,
       signal,
-      credentials: 'same-origin',
+      credentials: apiBaseUrl ? 'include' : 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         'X-Requested-With': 'gaia', // exigé par l'API pour toute écriture

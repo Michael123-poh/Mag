@@ -59,8 +59,8 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Erreur interne du serveur' })
 })
 
-const server = app.listen(config.port, '127.0.0.1', () => {
-  console.log(`API GAIA sur http://127.0.0.1:${config.port}`)
+const server = app.listen(config.port, '0.0.0.0', () => {
+  console.log(`API GAIA à l'écoute sur le port ${config.port}`)
   if (config.machines.enabled) demarrerLecture()
 })
 
