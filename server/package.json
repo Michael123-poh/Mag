@@ -6,7 +6,8 @@
   "description": "API GAIA (Express + MySQL)",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "reader": "node src/reader.js"
   },
   "engines": {
     "node": ">=20"

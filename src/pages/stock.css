@@ -8,6 +8,7 @@
 .stk-hdr-hello       { --font: var(--f-impact); --size: 34px; --weight: 400; --width: 75%; --lh: 1;   --ls: 0em; --x: 0px; --y: 0px; }
 .stk-hdr-name        { --size: 34px; --weight: 400; --width: 75%; --lh: 1;   --ls: 0em; --x: 0px; --y: 0px; }
 .stk-hdr-subtitle    { --size: 22px; --weight: 400; --width: 75%; --lh: 1;   --ls: 0em; --x: 0px; --y: 0px; }
+.stk-action          { --size: 20px; --weight: 400; --width: 70%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
 .stk-hdr-date-number { --size: 46px; --weight: 400; --width: 75%; --lh: 1;   --ls: 0em; --x: 0px; --y: 0px; }
 .stk-hdr-date-day    { --size: 24px; --weight: 400; --width: 75%; --lh: 0.9; --ls: 0em; --x: 0px; --y: 0px; }
 .stk-hdr-date-month  { --size: 24px; --weight: 400; --width: 75%; --lh: 0.9; --ls: 0em; --x: 0px; --y: 0px; }

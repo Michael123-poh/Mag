@@ -17,6 +17,17 @@ const refOf = (id) => `AP${String(id).padStart(4, '0')}`
 const paiementOf = (paye, total) => (total > 0 && paye >= total ? 'paye' : paye > 0 ? 'acompte' : 'non_paye')
 const receptionOf = (recueBase, commandeBase) => (recueBase >= commandeBase ? 'recu' : recueBase > 0 ? 'partiel' : 'non_recu')
 
+const NewProduct = z.object({
+  code: z.string().trim().min(2).max(20).regex(/^[A-Za-z0-9_-]+$/),
+  nom: z.string().trim().min(2).max(160),
+  fournisseur_id: z.number().int().positive().nullable().optional(),
+  unite: z.string().trim().min(1).max(30),
+  unite_base: z.string().trim().min(1).max(30),
+  conditionnement: z.number().int().min(1).max(1_000_000),
+  seuil_alerte: z.number().int().min(0).max(1_000_000_000),
+  mode_decompte: z.enum(['machine', 'commande']),
+})
+
 // Début de la fenêtre « dernière livraison »
 function dateFrom(code, t) {
   if (code === 'semaine') return addDays(t, -7)
@@ -276,6 +287,27 @@ router.get(
   }),
 )
 
+// Crée la fiche catalogue seule. La quantité entre ensuite via une entrée de stock.
+router.post('/produits', async (req, res, next) => {
+  try {
+    const parsed = NewProduct.safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Informations produit invalides : vérifiez les champs' })
+    const v = parsed.data
+    if (v.fournisseur_id && !(await queryOne('SELECT id FROM fournisseurs WHERE id = ?', [v.fournisseur_id]))) {
+      return res.status(400).json({ error: 'Fournisseur introuvable' })
+    }
+    const [result] = await pool.execute(
+      `INSERT INTO stocks (code, nom, fournisseur_id, unite, seuil_alerte, unite_base, conditionnement, mode_decompte)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [v.code.toUpperCase(), v.nom, v.fournisseur_id || null, v.unite, v.seuil_alerte, v.unite_base, v.conditionnement, v.mode_decompte],
+    )
+    res.status(201).json({ id: result.insertId, code: v.code.toUpperCase() })
+  } catch (err) {
+    if (err?.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Ce code produit existe déjà' })
+    next(err)
+  }
+})
+
 // Deux statuts qui ne dépendent pas l'un de l'autre :
 //   paiement  (argent)       : paye | non_paye          -> « payé » enregistre un décaissement dans la caisse
 //   réception (marchandise)  : recu | partiel | non_recu -> seule la quantité reçue entre dans le stock
@@ -301,6 +333,27 @@ const NewEntree = z
       ctx.addIssue({ code: 'custom', path: ['montant_verse'], message: "L'acompte doit être inférieur au total" })
     }
   })
+
+const NewSupplier = z.object({
+  nom: z.string().trim().min(2).max(160),
+  telephone: z.string().trim().max(30).optional(),
+  email: z.string().trim().email().max(160).optional().or(z.literal('')),
+})
+
+router.post('/fournisseurs', async (req, res, next) => {
+  try {
+    const parsed = NewSupplier.safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Informations fournisseur invalides' })
+    const v = parsed.data
+    const [result] = await pool.execute(
+      'INSERT INTO fournisseurs (nom, telephone, email) VALUES (?, ?, ?)',
+      [v.nom, v.telephone || null, v.email || null],
+    )
+    res.status(201).json({ id: result.insertId, nom: v.nom })
+  } catch (err) {
+    next(err)
+  }
+})
 
 router.post('/', async (req, res, next) => {
   try {

@@ -29,6 +29,8 @@ export const config = {
   // Lecture des machines sur le réseau (SNMP, lecture seule)
   machines: {
     enabled: env.MACHINES_POLL !== 'off',
+    readerOnly: env.MACHINES_READER_ONLY === 'on',
+    readerMachineId: Number(env.MACHINES_READER_MACHINE_ID) || 0,
     snmpCommunity: env.SNMP_COMMUNITY || 'public', // « communauté » en lecture de la machine (réglage d'usine : public)
     pollSeconds: Math.min(3600, Math.max(5, Number(env.MACHINES_POLL_SECONDS) || 20)), // intervalle entre deux lectures
     saveEveryMinutes: Math.max(1, Number(env.RELEVE_MIN_MINUTES) || 5), // un relevé enregistré au plus toutes les X minutes

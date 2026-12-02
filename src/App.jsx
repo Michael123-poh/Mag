@@ -18,6 +18,8 @@ import Projets from './pages/Projets.jsx'
 import Rapport from './pages/Rapport.jsx'
 import Stock from './pages/Stock.jsx'
 import StockNouveau from './pages/StockNouveau.jsx'
+import StockProduitNouveau from './pages/StockProduitNouveau.jsx'
+import StockFournisseurNouveau from './pages/StockFournisseurNouveau.jsx'
 import TacheNouveau from './pages/TacheNouveau.jsx'
 
 export default function App() {
@@ -30,6 +32,8 @@ export default function App() {
             <Route path="clients/nouveau" element={<ClientNouveau />} />
             <Route path="prestations/nouveau" element={<PrestationNouveau />} />
             <Route path="stock/nouveau" element={<StockNouveau />} />
+            <Route path="stock/produit/nouveau" element={<StockProduitNouveau />} />
+            <Route path="stock/fournisseur/nouveau" element={<StockFournisseurNouveau />} />
             <Route path="projets/nouveau" element={<ProjetNouveau />} />
             <Route path="factures/:id" element={<FactureDocument />} />
             <Route path="projets/:id/taches/nouveau" element={<TacheNouveau />} />

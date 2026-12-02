@@ -123,7 +123,12 @@ async function lire(machine, { forcer = false } = {}) {
 }
 
 const machinesLues = () =>
-  query("SELECT id, nom, adresse_reseau AS adresse FROM machines WHERE actif = 1 AND protocole = 'snmp' AND adresse_reseau IS NOT NULL AND adresse_reseau <> ''")
+  query(
+    `SELECT id, nom, adresse_reseau AS adresse FROM machines
+      WHERE actif = 1 AND protocole = 'snmp' AND adresse_reseau IS NOT NULL AND adresse_reseau <> ''
+      ${config.machines.readerOnly ? 'AND id = ?' : ''}`,
+    config.machines.readerOnly ? [config.machines.readerMachineId] : [],
+  )
 
 // Un tour de lecture, puis le suivant après l'intervalle réglé dans Paramètre (relu à chaque tour : un changement s'applique tout de suite)
 async function cycle() {

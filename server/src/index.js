@@ -61,7 +61,7 @@ app.use((err, req, res, next) => {
 
 const server = app.listen(config.port, '0.0.0.0', () => {
   console.log(`API GAIA à l'écoute sur le port ${config.port}`)
-  if (config.machines.enabled) demarrerLecture()
+  if (config.machines.enabled && !config.machines.readerOnly) demarrerLecture()
 })
 
 function shutdown() {

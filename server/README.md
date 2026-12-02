@@ -42,6 +42,19 @@ Si votre offre ne propose pas le déploiement Node.js, hébergez l'API sur un VP
 
 ## Avant la mise en production
 
+## Lecteur d'imprimante sur un poste du bureau
+
+Le lecteur autonome interroge l'imprimante en SNMP sur le réseau local, puis enregistre les relevés directement dans MySQL Hostinger. Il ne lance pas un second serveur HTTP et n'expose donc pas l'API sur le PC. Une coupure arrête les lectures ; Windows peut relancer le lecteur au redémarrage du poste.
+
+1. Dans Hostinger → **Websites → Manage site → Databases → External connections**, autorisez uniquement l'IP publique sortante du bureau. N'activez pas **Any IP**. Utilisez le host, le nom de base, l'utilisateur et le mot de passe indiqués dans **Connection**.
+2. Sur l'API `apis.gaiaimagine.com`, ajoutez `MACHINES_POLL=off` puis redéployez/redémarrez l'API. Cela évite que le cloud essaie de joindre l'IP privée de l'imprimante.
+3. Sur le poste Windows du bureau, installez Node.js 22, clonez le dépôt, ouvrez PowerShell dans `server` et lancez `npm install`.
+4. Copiez `server/.env.example` vers `server/.env`. Remplissez `DB_HOST` avec le host distant Hostinger (pas `127.0.0.1`), puis `DB_PORT=3306`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`. Renseignez un `JWT_SECRET` aléatoire d'au moins 32 caractères (requis au chargement de la configuration), `MACHINES_POLL=on`, `MACHINES_READER_ONLY=on`, `MACHINES_READER_MACHINE_ID` avec l'ID de la machine dans GAIA, et `SNMP_COMMUNITY` avec la communauté SNMP configurée sur l'imprimante. Les autres variables d'API peuvent rester locales ; ne publiez jamais le `.env`.
+5. Depuis `server`, lancez `npm run reader`. Le terminal doit afficher `Lecteur GAIA local démarré...` ; l'état de l'imprimante dans GAIA se mettra à jour au prochain cycle.
+6. Après validation manuelle, créez une tâche du Planificateur de tâches Windows : déclencheur **Au démarrage**, exécuter même si l'utilisateur n'est pas connecté, action `npm.cmd` avec argument `run reader` et dossier de démarrage `...\Mag\server`. Ajoutez un délai de 1 à 2 minutes après le démarrage pour laisser le réseau se connecter, et activez le redémarrage en cas d'échec.
+
+Après une panne de courant, le lecteur reprendra lorsque le poste redémarre, que la connexion réseau est de retour et que la tâche planifiée s'exécute. Il ne peut pas lire pendant la coupure. Si l'IP publique du bureau change, mettez à jour l'IP autorisée chez Hostinger.
+
 - Supprimer les comptes de démonstration, générer un nouveau `JWT_SECRET`, vider `APP_TODAY`.
 - Servir le site et l'API en HTTPS, mettre `NODE_ENV=production` et `COOKIE_SECURE=true`.
 - Créer un utilisateur MySQL dédié (droits limités à la base `gaia`) au lieu de `root`.
