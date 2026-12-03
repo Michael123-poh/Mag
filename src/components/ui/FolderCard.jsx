@@ -32,7 +32,7 @@ export default function FolderCard({
         />
         <path
           d="M113 4 H236 Q262 4 262 30 V44 H140.5 Z"
-          className="fill-accent"
+          className="fill-[#f28b36]"
         />
       </svg>
 
@@ -66,7 +66,7 @@ export default function FolderCard({
           onClick={onTabClick}
           aria-expanded={tabActive}
           aria-label={`${tabLabel} : ${title}`}
-          className="absolute z-10 flex cursor-pointer items-center justify-center gap-1.5 pl-[10%] text-white outline-none"
+          className="absolute z-10 flex cursor-pointer items-center justify-center gap-1.5 pl-[10%] text-gaia-900 outline-none"
           style={{
             left: '42.48%',
             top: '1.98%',

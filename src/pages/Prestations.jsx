@@ -76,7 +76,7 @@ export default function Prestations() {
       {cf.isFiltered && (
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <p className="t pr-pop-summary text-gaia-700/60">Filtre appliqué : {summarize(cf.applied)}</p>
-          <button type="button" onClick={cf.clear} className="rounded-full bg-accent px-3 py-0.5 text-gaia-900">
+          <button type="button" onClick={cf.clear} className="rounded-full bg-accent/20 px-3 py-0.5 text-gaia-900">
             <span className="t pr-pop-btn">Effacer le filtre</span>
           </button>
         </div>
