@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { loadCards } from '../cards.js'
 import { pool, query, queryOne } from '../db.js'
-import { addMonths, addDays, asyncJson, today, toneOf } from '../util.js'
+import { addMonths, addDays, asyncJson, today, toId, toneOf } from '../util.js'
 
 const router = Router()
 
@@ -94,6 +94,13 @@ const NewClient = z.object({
   chiffre_affaire: z.number().int().min(0).max(1e12).nullable(),
 })
 
+const NewRepresentant = z.object({
+  nom: z.string().trim().min(2).max(160),
+  fonction: z.string().trim().max(100).optional().default(''),
+  telephone: z.string().trim().max(30).optional().default(''),
+  email: z.union([z.literal(''), z.string().trim().email().max(160)]).optional().default(''),
+})
+
 // Listes proposées dans les menus déroulants de la fiche
 router.get('/options', (req, res) => res.json({ formes: FORMES, activites: ACTIVITES }))
 
@@ -135,6 +142,57 @@ router.post('/', async (req, res, next) => {
     if (err?.code === 'ER_BAD_FIELD_ERROR') {
       return res.status(503).json({ error: 'Colonnes manquantes : exécutez database/migration_partenaire.sql' })
     }
+    next(err)
+  }
+})
+
+// ----- ReprÃ©sentants rattachÃ©s Ã  une entreprise -----------------------------------------------
+router.get('/:id/representants', async (req, res, next) => {
+  const id = toId(req.params.id)
+  if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
+  try {
+    const client = await queryOne(
+      `SELECT c.id, c.nom, tc.libelle AS type
+         FROM clients c JOIN types_client tc ON tc.id = c.type_client_id
+        WHERE c.id = ?`,
+      [id],
+    )
+    if (!client) return res.status(404).json({ error: 'Client introuvable' })
+    if (client.type !== 'Entreprise') return res.status(400).json({ error: 'Les reprÃ©sentants concernent uniquement les entreprises' })
+    const representants = await query(
+      `SELECT id, nom, fonction, telephone, email, created_at AS cree
+         FROM representants WHERE client_id = ? ORDER BY nom, id`,
+      [id],
+    )
+    res.json({ client, representants })
+  } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ error: 'Table representants manquante : importez database/migration_representants.sql' })
+    next(err)
+  }
+})
+
+router.post('/:id/representants', async (req, res, next) => {
+  const id = toId(req.params.id)
+  const parsed = NewRepresentant.safeParse(req.body)
+  if (!id || !parsed.success) return res.status(400).json({ error: 'VÃ©rifiez le nom et les coordonnÃ©es du reprÃ©sentant' })
+  try {
+    const client = await queryOne(
+      `SELECT c.id, tc.libelle AS type
+         FROM clients c JOIN types_client tc ON tc.id = c.type_client_id
+        WHERE c.id = ?`,
+      [id],
+    )
+    if (!client) return res.status(404).json({ error: 'Client introuvable' })
+    if (client.type !== 'Entreprise') return res.status(400).json({ error: 'Les reprÃ©sentants concernent uniquement les entreprises' })
+    const r = parsed.data
+    const result = await query(
+      `INSERT INTO representants (client_id, nom, fonction, telephone, email)
+       VALUES (?, ?, ?, ?, ?)`,
+      [id, r.nom, r.fonction || null, r.telephone || null, r.email || null],
+    )
+    res.status(201).json({ id: result.insertId, ok: true })
+  } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ error: 'Table representants manquante : importez database/migration_representants.sql' })
     next(err)
   }
 })

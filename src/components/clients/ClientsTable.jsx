@@ -5,7 +5,7 @@ import Avatar from '../ui/Avatar.jsx'
 const th = 'pb-2 font-normal uppercase text-gaia-700/60'
 
 // clients : [{ id, code, nom, type, telephone, maj, solde, tone }]
-export default function ClientsTable({ clients }) {
+export default function ClientsTable({ clients, onManageRepresentants }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] border-separate border-spacing-y-1 uppercase">
@@ -33,8 +33,19 @@ export default function ClientsTable({ clients }) {
                 <div className="flex items-center gap-2">
                   <Avatar tone={c.tone} size={32} className="ring-0" />
                   <div>
-                    <p className="t cl-name">{c.nom}</p>
+                    {c.type === 'Entreprise' ? (
+                      <button type="button" onClick={() => onManageRepresentants?.(c)} aria-label={`Gérer les représentants de ${c.nom}`} className="t cl-name cl-company-action">
+                        {c.nom}
+                      </button>
+                    ) : (
+                      <p className="t cl-name">{c.nom}</p>
+                    )}
                     <p className="t cl-code mt-0.5">{c.code}</p>
+                    {c.type === 'Entreprise' && (
+                      <button type="button" onClick={() => onManageRepresentants?.(c)} className="t cl-rep-link mt-1">
+                        Voir / ajouter des représentants
+                      </button>
+                    )}
                   </div>
                 </div>
               </td>

@@ -74,6 +74,18 @@ CREATE TABLE clients (
 );
 
 -- ----------------------------------------------------------------------------
+CREATE TABLE representants (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_id   INT UNSIGNED NOT NULL,
+  nom         VARCHAR(160) NOT NULL,
+  fonction    VARCHAR(100) NULL,
+  telephone   VARCHAR(30) NULL,
+  email       VARCHAR(160) NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_representants_client (client_id),
+  FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE
+);
+
 -- 3. PRESTATIONS (production) — distinctes des PROJETS
 -- ----------------------------------------------------------------------------
 CREATE TABLE types_prestation (

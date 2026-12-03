@@ -5,6 +5,7 @@ import { useApi } from '../hooks/useApi.js'
 import { useCardFilters } from '../hooks/useCardFilters.js'
 import PageStatus from '../components/ui/PageStatus.jsx'
 import ClientsTable from '../components/clients/ClientsTable.jsx'
+import ClientRepresentantsSheet from '../components/clients/ClientRepresentantsSheet.jsx'
 import { cardLabels, categories, defaultFilters, summarize, toParams } from '../components/clients/filterOptions.js'
 import { toQuery } from '../lib/query.js'
 import FilterPopup from '../components/ui/FilterPopup.jsx'
@@ -15,6 +16,7 @@ import PageShell from '../components/layout/PageShell.jsx'
 
 export default function Clients() {
   const navigate = useNavigate()
+  const [representantsClient, setRepresentantsClient] = useState(null)
   const cf = useCardFilters({ page: 'clients', defaultFilters })
   // Page du tableau (10 clients par page) : on revient à la page 1 dès que le filtre change
   const filterKey = JSON.stringify(cf.applied)
@@ -80,7 +82,7 @@ export default function Clients() {
       )}
 
       <div className="cl-table pb-6">
-        <ClientsTable clients={data.clients} />
+        <ClientsTable clients={data.clients} onManageRepresentants={setRepresentantsClient} />
         <Pagination
           prefix="cl-pager"
           page={data.page}
@@ -91,6 +93,7 @@ export default function Clients() {
           onChange={(n) => setPageSel({ key: filterKey, page: n })}
         />
       </div>
+      {representantsClient && <ClientRepresentantsSheet client={representantsClient} onClose={() => setRepresentantsClient(null)} />}
     </PageShell>
   )
 }
