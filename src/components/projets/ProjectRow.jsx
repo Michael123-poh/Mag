@@ -9,8 +9,8 @@ export default function ProjectRow({ id, type, titre, client, pct, echeance }) {
         <p className="w-fit uppercase text-gaia-700/70">
           <span className="t pj-row-type">{type}</span>
         </p>
-        <h3 className="t pj-row-titre mt-3">{titre}</h3>
-        <p className="t pj-row-client">{client}</p>
+        <h3 className="t pj-row-titre mt-3 uppercase">{titre}</h3>
+        <p className="t pj-row-client uppercase">{client}</p>
         <Link
           to={`/projets/${id}`}
           className="t pj-row-voir mt-3 inline-flex items-center gap-1 uppercase text-gaia-700/70"

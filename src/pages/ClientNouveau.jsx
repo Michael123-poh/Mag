@@ -118,7 +118,7 @@ export default function ClientNouveau() {
             </p>
           )}
 
-          <button type="submit" disabled={locked || sending} className="t nc-button rounded-full bg-gaia-700 text-white disabled:opacity-60">
+          <button type="submit" disabled={locked || sending} className="t nc-button rounded-full bg-gaia-900 text-white disabled:opacity-60">
             {view < PARTS ? 'Suivant' : sending ? 'Enregistrement…' : 'Valider'}
           </button>
 

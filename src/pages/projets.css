@@ -22,6 +22,7 @@
 .pj-cal [data-level="2"] { background: var(--lvl2); color: var(--lvl2-text); }
 .pj-cal [data-level="3"] { background: var(--lvl3); color: var(--lvl3-text); }
 .pj-cal [data-level="4"] { background: var(--lvl4); color: var(--lvl4-text); }
+.pj-cal-today { background: var(--color-accent) !important; color: var(--color-gaia-900) !important; box-shadow: inset 0 0 0 2px var(--color-gaia-900); }
 
 .pj-cal-btn      { height: 100%; }
 .pj-cal-btn-open { height: calc(var(--cell) * 2 + var(--cal-gap)); }

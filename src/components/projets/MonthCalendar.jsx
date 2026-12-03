@@ -18,6 +18,8 @@ export default function MonthCalendar({ mois, calendrier }) {
   const [selected, setSelected] = useState(null) // jour « déployé »
   const YEAR = Number(mois.slice(0, 4))
   const MONTH = Number(mois.slice(5, 7)) - 1
+  const now = new Date()
+  const today = now.getFullYear() === YEAR && now.getMonth() === MONTH ? now.getDate() : null
   const MONTH_LABEL = MOIS[MONTH]
   const byDay = Object.fromEntries(calendrier.map((c) => [Number(c.date.slice(8, 10)), c]))
   const top = Math.max(FULL_DAY, ...calendrier.map((c) => c.n))
@@ -48,7 +50,7 @@ export default function MonthCalendar({ mois, calendrier }) {
           const projets = byDay[d]?.projets
           if (!n) {
             return (
-              <div key={d} className="pj-cal-cell flex items-center justify-center rounded-lg">
+              <div key={d} className={`pj-cal-cell flex items-center justify-center rounded-lg ${d === today ? 'pj-cal-today' : ''}`}>
                 <span className="t pj-cal-day">{d}</span>
               </div>
             )
@@ -63,7 +65,7 @@ export default function MonthCalendar({ mois, calendrier }) {
                 title={`${plural(n, 'tâche')} · ${plural(projets, 'projet')}`}
                 data-level={level(n, top)}
                 onClick={() => setSelected(open ? null : d)}
-                className={`pj-cal-btn absolute left-0 top-0 flex w-full cursor-pointer flex-col items-center rounded-lg transition-[height,box-shadow] duration-200 ${
+                className={`pj-cal-btn absolute left-0 top-0 flex w-full cursor-pointer flex-col items-center rounded-lg transition-[height,box-shadow] duration-200 ${d === today ? 'pj-cal-today' : ''} ${
                   open ? 'pj-cal-btn-open z-10 shadow-md' : 'justify-center'
                 }`}
               >

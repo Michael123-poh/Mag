@@ -51,8 +51,8 @@ function NavItem({ to, label, icon: Icon }) {
       to={to}
       end={to === '/'}
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-xl px-3 py-1.5 text-[22px] font-medium leading-none transition-colors hover:bg-gaia-200/40 ${
-          isActive ? 'bg-gaia-200/60' : ''
+        `flex items-center gap-3 rounded-xl px-3 py-1.5 text-[22px] font-medium leading-none transition-colors hover:bg-accent/20 ${
+          isActive ? 'bg-accent text-gaia-900 hover:bg-accent' : ''
         }`
       }
     >

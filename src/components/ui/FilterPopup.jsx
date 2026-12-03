@@ -74,8 +74,8 @@ export default function FilterPopup({
                       onClick={() => pick(cat, o.value)}
                       className={`rounded-xl px-3 py-1.5 transition-colors ${
                         on
-                          ? 'bg-gaia-200 text-gaia-700'
-                          : 'bg-surface text-gaia-900/70 hover:bg-gaia-200/40'
+                          ? 'bg-accent text-gaia-900'
+                          : 'bg-surface text-gaia-900/70 hover:bg-accent/20'
                       }`}
                     >
                       <span className={`t ${prefix}-chip`}>{o.label}</span>
@@ -102,7 +102,7 @@ export default function FilterPopup({
           <button
             type="button"
             onClick={onApply}
-            className={`t ${prefix}-btn rounded-full bg-accent px-6 py-1 text-white`}
+            className={`t ${prefix}-btn rounded-full bg-accent px-6 py-1 text-gaia-900`}
           >
             Appliquer
           </button>

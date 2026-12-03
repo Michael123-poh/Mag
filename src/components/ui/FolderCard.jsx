@@ -32,7 +32,7 @@ export default function FolderCard({
         />
         <path
           d="M113 4 H236 Q262 4 262 30 V44 H140.5 Z"
-          className="fill-gaia-500"
+          className="fill-accent"
         />
       </svg>
 

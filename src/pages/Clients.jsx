@@ -33,7 +33,7 @@ export default function Clients() {
           <button
             type="button"
             onClick={() => navigate('/clients/nouveau')}
-            className="t cl-new-btn self-start rounded-full bg-gaia-700 px-5 py-1 text-white"
+            className="t cl-new-btn self-start rounded-full bg-gaia-900 px-5 py-1 text-white"
           >
             + Nouveau client
           </button>
@@ -73,7 +73,7 @@ export default function Clients() {
       {cf.isFiltered && (
         <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
           <p className="t cl-pop-summary text-gaia-700/60">Filtre appliqué : {summarize(cf.applied)}</p>
-          <button type="button" onClick={cf.clear} className="rounded-full bg-gaia-200 px-3 py-0.5 text-gaia-700">
+          <button type="button" onClick={cf.clear} className="rounded-full bg-accent px-3 py-0.5 text-gaia-900">
             <span className="t cl-pop-btn">Effacer le filtre</span>
           </button>
         </div>

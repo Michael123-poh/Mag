@@ -32,8 +32,8 @@ export default function PrestationRow({
       <div className="flex min-w-0 flex-col justify-between gap-3">
         <div>
           <p className="t pr-code text-gaia-700/70">{code}</p>
-          <h3 className="t pr-titre mt-1">{titre}</h3>
-          <p className="t pr-client">{client}</p>
+          <h3 className="t pr-titre mt-1 uppercase">{titre}</h3>
+          <p className="t pr-client uppercase">{client}</p>
         </div>
         <p>
           <span className="t pr-prix">{prix}</span> <span className="t pr-prix-unit">xaf</span>
