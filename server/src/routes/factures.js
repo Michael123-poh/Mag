@@ -118,7 +118,7 @@ router.get('/:id', async (req, res, next) => {
     for (const l of lignes) {
       if (l.prestationId) {
         const details = await optional(
-          'SELECT libelle, quantite, prix_unitaire AS prixUnitaire, total FROM prestation_lignes WHERE prestation_id = ? ORDER BY id',
+          'SELECT libelle, couleur, format_page AS format, tirage, quantite, prix_unitaire AS prixUnitaire, total FROM prestation_lignes WHERE prestation_id = ? ORDER BY id',
           [l.prestationId],
         )
         groupes.push({ type: 'prestation', ref: l.prestationRef, titre: l.prestationTitre ?? l.description, sousTitre: l.prestationType, montant: l.montant, details })

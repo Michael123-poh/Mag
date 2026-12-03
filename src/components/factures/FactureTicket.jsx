@@ -1,5 +1,6 @@
 import '../../pages/factureTicket.css'
 import { useState } from 'react'
+import gaiaLogo from '../../assets/Gaia_logo_principal@3x.png'
 import { fmtMoney } from '../../lib/format.js'
 import { nombreEnLettres } from '../../lib/nombreEnLettres.js'
 
@@ -17,6 +18,33 @@ function Row({ left, right, strong = false }) {
 
 const Rule = () => <hr className="tk-rule" />
 
+function operationsOf(group) {
+  const operations = new Map()
+  for (const detail of group.details || []) {
+    const parts = String(detail.libelle || '').split(/\s+(?:-|·)\s+/).map((part) => part.trim()).filter(Boolean)
+    const titre = parts.shift() || group.titre
+    const operation = operations.get(titre) || { titre, details: [] }
+    operation.details.push({ ...detail, caracteristiques: parts.join(' · ') })
+    operations.set(titre, operation)
+  }
+  return [...operations.values()]
+}
+
+function groupOperations(groups) {
+  const byOperation = new Map()
+  for (const group of groups) {
+    const key = `${group.type}:${upper(group.titre).trim()}`
+    const current = byOperation.get(key)
+    if (current) {
+      current.montant += Number(group.montant || 0)
+      current.details.push(...(group.details || []))
+    } else {
+      byOperation.set(key, { ...group, montant: Number(group.montant || 0), details: [...(group.details || [])] })
+    }
+  }
+  return [...byOperation.values()]
+}
+
 export default function FactureTicket({ data }) {
   const { facture: f, client: c, groupes, entreprise: e } = data
   const [heightMm, setHeightMm] = useState(180)
@@ -29,10 +57,17 @@ export default function FactureTicket({ data }) {
     return () => observer.disconnect()
   }
   const montantTotal = groupes.reduce((sum, group) => sum + Number(group.montant || 0), 0)
+  const operations = groupOperations(groupes)
   const remise = Math.max(0, montantTotal - Number(f.total || 0))
-  const infosEntreprise = [e.niu && `NIU. ${e.niu}`, e.adresse, e.telephone, e.email].filter(Boolean)
-  const infosClient = [c.niu && `NIU.${c.niu}`, c.telephone, c.adresse, c.ville]
-    .filter(Boolean)
+  const niuEntreprise = String(e.niu || '').replace(/^NIU\.?\s*/i, '')
+  const infosEntreprise = [
+    { value: niuEntreprise && `NIU. ${niuEntreprise}` },
+    { value: e.adresse || 'Rue Castelnau, Akwa' },
+    { value: e.ville || (!/douala/i.test(e.adresse || '') ? 'Douala-Cameroun' : '') },
+    { value: e.telephone || '00237 674 410 693' },
+    { value: e.email || 'hello@gaiaimagine.com', email: true },
+  ].filter((line) => line.value)
+  const infosClient = [c.niu && `NIU.${c.niu}`, c.telephone, c.adresse, c.ville].filter(Boolean)
 
   return (
     <article ref={measure} className="tk-ticket">
@@ -40,9 +75,9 @@ export default function FactureTicket({ data }) {
 
       <header className="tk-header">
         <div className="tk-issuer">
-          <div className="tk-logo t">LOGO</div>
+          <div className="tk-logo"><img src={gaiaLogo} alt="GAIA" /></div>
           <div className="tk-issuer-lines">
-            {infosEntreprise.map((line) => <p className="t tk-small" key={line}>{line}</p>)}
+            {infosEntreprise.map((line, index) => <p className={`t tk-small${line.email ? ' tk-email' : ''}`} key={`${line.value}-${index}`}>{line.email ? line.value : upper(line.value)}</p>)}
           </div>
         </div>
 
@@ -51,7 +86,7 @@ export default function FactureTicket({ data }) {
           <p className="t tk-invoice-number">{f.numero}</p>
           <p className="t tk-meta-line">AGENT : {upper(f.emisePar || '—')}</p>
           <div className="tk-client-block">
-            <p className="t tk-meta-line">ADRESSÉ À</p>
+            <p className="t tk-small">ADRESSÉ À</p>
             <p className="t tk-client-name">{upper(c.nom)}</p>
             {infosClient.map((line, index) => <p className="t tk-small" key={`${line}-${index}`}>{upper(line)}</p>)}
           </div>
@@ -66,20 +101,46 @@ export default function FactureTicket({ data }) {
           <p className="t tk-column-title tk-amount">MONTANT</p>
         </div>
         <div className="tk-groups">
-          {groupes.map((group, index) => (
+          {operations.map((group, index) => (
             <div className="tk-group" key={`${group.ref}-${index}`}>
-              <div className="tk-row tk-item-row">
-                <p className="t tk-item">{upper(group.titre)}</p>
-                <p className="t tk-item-amount tk-amount">{fcfa(group.montant)}</p>
-              </div>
-              {group.details.map((detail, detailIndex) => (
-                <div className="tk-detail-lines" key={detailIndex}>
-                  {detail.libelle && <p className="t tk-small">{upper(detail.libelle.replace(/\s+-\s+/g, ' - '))}</p>}
-                  {group.type === 'prestation' && (
-                    <p className="t tk-small">{fmtMoney(detail.quantite)}U X {fmtMoney(detail.prixUnitaire)}XAF</p>
-                  )}
-                </div>
-              ))}
+              {group.type === 'prestation' ? (
+                operationsOf(group).map((operation, operationIndex) => {
+                  const sousOperations = operation.details.length > 1
+                  const montantOperation = operation.details.reduce((sum, detail) => sum + Number(detail.total ?? Number(detail.quantite || 0) * Number(detail.prixUnitaire || 0)), 0)
+                  return (
+                    <div className="tk-operation" key={`${operation.titre}-${operationIndex}`}>
+                      <div className="tk-row tk-item-row">
+                        <p className="t tk-item">{upper(operation.titre)}</p>
+                        {!sousOperations && <p className="t tk-item-amount tk-amount">{fcfa(montantOperation)}</p>}
+                      </div>
+                      {operation.details.map((detail, detailIndex) => (
+                        <div className="tk-operation-line" key={detailIndex}>
+                          {sousOperations && (
+                            <div className="tk-row tk-operation-heading">
+                              <p className="t tk-small">{upper(detail.caracteristiques || detail.libelle || operation.titre)}</p>
+                              <p className="t tk-small tk-amount">{fcfa(detail.total ?? Number(detail.quantite || 0) * Number(detail.prixUnitaire || 0))}</p>
+                            </div>
+                          )}
+                          {!sousOperations && detail.caracteristiques && <p className="t tk-small tk-operation-specs">{upper(detail.caracteristiques)}</p>}
+                          <p className="t tk-small tk-operation-calculation">{fmtMoney(detail.quantite)}U X {fmtMoney(detail.prixUnitaire)}XAF</p>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                })
+              ) : (
+                <>
+                  <div className="tk-row tk-item-row">
+                    <p className="t tk-item">{upper(group.titre)}</p>
+                    <p className="t tk-item-amount tk-amount">{fcfa(group.montant)}</p>
+                  </div>
+                  {group.details.map((detail, detailIndex) => (
+                  <div className="tk-detail-lines" key={detailIndex}>
+                    {detail.libelle && <p className="t tk-small">{upper(detail.libelle.replace(/\s+-\s+/g, ' - '))}</p>}
+                  </div>
+                  ))}
+                </>
+              )}
             </div>
           ))}
         </div>
@@ -93,14 +154,14 @@ export default function FactureTicket({ data }) {
         <Row left="NET À PAYER" right={fcfa(f.total)} strong />
       </section>
 
-      <Rule />
+      <hr className="tk-rule tk-rule-words" />
 
       <section className="tk-words">
         <p className="t tk-words-title">ARRÊTER VOTRE PRÉSENTE FACTURE À LA SOMME DE:</p>
         <p className="t tk-words-text">{upper(nombreEnLettres(f.total))} FRANCS CFA.</p>
       </section>
 
-      <Rule />
+      <hr className="tk-rule tk-rule-words" />
 
       <footer className="tk-footer">
         <p className="t tk-thanks">MERCI DE VOTRE CONFIANCE,</p>
