@@ -18,6 +18,11 @@ const COMPTES = [
   { code: 'mobile', label: 'Mobile' },
 ]
 
+const nomEmploye = (nom) =>
+  String(nom || '')
+    .toLocaleLowerCase('fr')
+    .replace(/(^|[\s'-])([\p{L}])/gu, (_, separateur, lettre) => `${separateur}${lettre.toLocaleUpperCase('fr')}`)
+
 function InfoCard({ title, value, unit, footer }) {
   return (
     <div className="pr-sheet-card flex flex-col justify-between rounded-2xl bg-surface p-4">
@@ -178,9 +183,10 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
                   {p.titre}
                 </h2>
                 <p className="t pr-sheet-client text-gaia-700/70">
-                  {p.client.nom}
+                  {String(p.client.nom ?? '').toLocaleUpperCase('fr')}
                   {p.client.telephone ? ` · ${p.client.telephone}` : ''}
                 </p>
+                {p.representant && <p className="t pr-sheet-client text-gaia-700/70">Représentant : {String(p.representant.nom).toLocaleUpperCase('fr')}{p.representant.fonction ? ` · ${p.representant.fonction}` : ''}</p>}
               </div>
               <div className="text-right">
                 <p className="t pr-sheet-code text-gaia-700/70">{p.reference}</p>
@@ -224,6 +230,7 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
                   {saveError}
                 </p>
               )}
+              {saving && <p className="t pr-sheet-muted" role="status">Enregistrement du statut…</p>}
             </Section>
 
             <div className="pr-sheet-cards grid grid-cols-2">
@@ -345,7 +352,7 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
               </Section>
             )}
 
-            <p className="t pr-sheet-foot mt-auto pt-6 text-gaia-700/60">Responsable : {p.responsable ?? '—'}</p>
+            <p className="t pr-sheet-foot mt-auto pt-6 text-gaia-700/60">Responsable : {p.responsable ? nomEmploye(p.responsable) : '—'}</p>
           </>
         )}
       </article>

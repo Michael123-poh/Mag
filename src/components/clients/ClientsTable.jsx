@@ -5,7 +5,8 @@ import Avatar from '../ui/Avatar.jsx'
 const th = 'pb-2 font-normal uppercase text-gaia-700/60'
 
 // clients : [{ id, code, nom, type, telephone, maj, solde, tone }]
-export default function ClientsTable({ clients, onManageRepresentants }) {
+export default function ClientsTable({ clients, onManageRepresentants, onOpenClient }) {
+  const nomMaj = (nom) => String(nom ?? '').toLocaleUpperCase('fr')
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[760px] border-separate border-spacing-y-1 uppercase">
@@ -32,21 +33,10 @@ export default function ClientsTable({ clients, onManageRepresentants }) {
               <td className="py-3 text-left">
                 <div className="flex items-center gap-2">
                   <Avatar tone={c.tone} size={32} className="ring-0" />
-                  <div>
-                    {c.type === 'Entreprise' ? (
-                      <button type="button" onClick={() => onManageRepresentants?.(c)} aria-label={`Gérer les représentants de ${c.nom}`} className="t cl-name cl-company-action">
-                        {c.nom}
-                      </button>
-                    ) : (
-                      <p className="t cl-name">{c.nom}</p>
-                    )}
-                    <p className="t cl-code mt-0.5">{c.code}</p>
-                    {c.type === 'Entreprise' && (
-                      <button type="button" onClick={() => onManageRepresentants?.(c)} className="t cl-rep-link mt-1">
-                        Voir / ajouter des représentants
-                      </button>
-                    )}
-                  </div>
+                  <button type="button" onClick={() => c.type === 'Entreprise' && onManageRepresentants?.(c)} aria-label={c.type === 'Entreprise' ? `Ouvrir ${nomMaj(c.nom)} et ses représentants` : nomMaj(c.nom)} className={`${c.type === 'Entreprise' ? 'cursor-pointer' : 'cursor-default'} text-left`}>
+                    <span className="t cl-name block">{nomMaj(c.nom)}</span>
+                    <span className="t cl-code mt-0.5 block">{c.code}</span>
+                  </button>
                 </div>
               </td>
               <td><span className="t cl-type">{c.type}</span></td>

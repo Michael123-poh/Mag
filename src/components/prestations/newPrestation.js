@@ -59,7 +59,7 @@ export const totalOf = (lines) => lines.reduce((n, l) => n + l.total, 0)
 
 // Corps de la requête POST /api/prestations
 export function toBody(v) {
-  const base = { client_id: v.client.id, titre: v.titre.trim(), service: v.service, date_livraison: v.date, notes: v.notes.trim() }
+  const base = { client_id: v.client.id, representant_id: v.client.representant?.id ?? null, titre: v.titre.trim(), service: v.service, date_livraison: v.date, notes: v.notes.trim() }
   if (v.service === 'photocopie') return { ...base, pages: Number(v.pages), couleur: v.couleur, format: v.format, tirage: v.tirage }
   if (v.service === 'mise-en-page') return { ...base, pages: Number(v.pages), prix_page: Number(v.prixPage) }
   return { ...base, lignes: v.lignes.map((l) => ({ tarif_id: l.tarifId, quantite: l.quantite, prix: l.prix })) }

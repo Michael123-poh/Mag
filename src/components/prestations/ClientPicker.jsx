@@ -5,7 +5,7 @@ import { api } from '../../api/client.js'
 //   value    : client choisi ({ id, nom, code }) ou null
 //   onChange : reçoit le client choisi, ou null dès que l'on retape
 //   path     : recherche utilisée (par défaut celle des prestations ; les projets ont la leur)
-export default function ClientPicker({ value, onChange, invalid, path = '/prestations/clients' }) {
+export default function ClientPicker({ value, onChange, invalid, path = '/prestations/clients', allowRepresentant = false }) {
   const [text, setText] = useState(value?.nom ?? '')
   const [list, setList] = useState([])
   const [open, setOpen] = useState(false)
@@ -14,6 +14,19 @@ export default function ClientPicker({ value, onChange, invalid, path = '/presta
   const timer = useRef(null)
   const request = useRef(0) // numéro de la dernière recherche : une réponse tardive d'une ancienne frappe est ignorée
   const listId = useId()
+  const [representants, setRepresentants] = useState([])
+  const [representantId, setRepresentantId] = useState('')
+  const [representantsError, setRepresentantsError] = useState('')
+
+  useEffect(() => {
+    setRepresentants([])
+    setRepresentantId('')
+    setRepresentantsError('')
+    if (!allowRepresentant || !value || value.type !== 'Entreprise') return
+    api(`/clients/${value.id}/representants`)
+      .then((data) => setRepresentants((data.representants ?? []).filter((person) => person.origine !== 'client')))
+      .catch((error) => setRepresentantsError(error.message || 'Impossible de charger les représentants'))
+  }, [allowRepresentant, value?.id, value?.type])
 
   useEffect(() => {
     if (!open) return
@@ -35,14 +48,17 @@ export default function ClientPicker({ value, onChange, invalid, path = '/presta
   }
 
   const choose = (c) => {
-    onChange(c)
+    onChange({ ...c, representant: null })
     setText(c.nom)
     setOpen(false)
   }
 
   const onType = (q) => {
     setText(q)
-    if (value) onChange(null)
+    if (value) {
+      onChange(null)
+      setRepresentantId('')
+    }
     clearTimeout(timer.current)
     timer.current = setTimeout(() => search(q), 180)
   }
@@ -62,7 +78,7 @@ export default function ClientPicker({ value, onChange, invalid, path = '/presta
 
   return (
     <div ref={ref} className="relative">
-      <input
+        <input
         type="text"
         role="combobox"
         aria-expanded={open}
@@ -76,7 +92,7 @@ export default function ClientPicker({ value, onChange, invalid, path = '/presta
         onFocus={() => !value && search(text)}
         onKeyDown={onKeyDown}
         data-invalid={invalid}
-        className="t nc-input nc-field w-full outline-none"
+        className="t nc-input nc-field w-full outline-none uppercase"
       />
 
       {open && (
@@ -92,7 +108,7 @@ export default function ClientPicker({ value, onChange, invalid, path = '/presta
                 data-active={i === active}
                 className="pn-pick-row flex w-full flex-col text-left"
               >
-                <span className="t pn-pick-name">{c.nom}</span>
+                <span className="t pn-pick-name uppercase">{c.nom}</span>
                 <span className="t pn-pick-meta">
                   {c.code}
                   {c.ville ? ` · ${c.ville}` : ''}
@@ -101,6 +117,27 @@ export default function ClientPicker({ value, onChange, invalid, path = '/presta
             </li>
           ))}
         </ul>
+      )}
+
+      {allowRepresentant && value?.type === 'Entreprise' && (
+        <div className="mt-3">
+          <label className="t pn-pick-meta mb-1 block" htmlFor={`${listId}-representant`}>Représentant</label>
+          <select
+            id={`${listId}-representant`}
+            value={representantId}
+            onChange={(event) => {
+              const id = event.target.value
+              setRepresentantId(id)
+              onChange({ ...value, representant: representants.find((person) => String(person.id) === id) ?? null })
+            }}
+            className="t nc-input nc-field w-full outline-none"
+          >
+            <option value="">Choisir un représentant (facultatif)</option>
+            {representants.map((person) => <option key={person.id} value={person.id}>{person.nom.toLocaleUpperCase('fr')}{person.fonction ? ` · ${person.fonction}` : ''}</option>)}
+          </select>
+          {representantsError && <p role="alert" className="t pn-pick-meta mt-1">{representantsError}</p>}
+          {!representantsError && representants.length === 0 && <p className="t pn-pick-meta mt-1">Aucun représentant enregistré pour cette entreprise.</p>}
+        </div>
       )}
     </div>
   )

@@ -1,71 +1,56 @@
-/* Facture pour imprimante thermique 80 mm : une colonne étroite, noir sur blanc, sans cadres ni couleurs (la thermique n'imprime que du noir).
-   Pour les textes : voir le mode d'emploi en haut de src/styles/typography.css (--font · --size · --weight · --width · --lh · --ls · --x · --y).
-
-   ╔══════════════════════════════════════════════════════════════════════════╗
-   ║  1. TABLEAU DE CONTRÔLE : largeur du ticket, marges, espaces             ║
-   ║  2. TEXTES : chaque texte a sa classe (.tk-*)                            ║
-   ║  3. MISE EN FORME + IMPRESSION                                           ║
-   ╚══════════════════════════════════════════════════════════════════════════╝ */
-
-/* ==========================================================================
-   1. TABLEAU DE CONTRÔLE
-   ========================================================================== */
+/* Reproduction du ticket MAG : composition sur 80 mm, détails compacts et noir thermique. */
 .tk-ticket {
-  --ticket-w: 72mm;              /* largeur imprimée : 72 mm pour un rouleau de 80 mm (mettez 76mm si votre imprimante imprime plus large) */
-  --ticket-pad: 3mm 2mm 14mm;    /* marges intérieures (haut, côtés, bas : le bas laisse de la place pour la coupe) */
-  --block-gap: 10px;             /* espace entre deux blocs */
-  --group-gap: 15px;             /* espace entre deux prestations du détail */
-  --rule: 1.5px dashed #000;     /* trait de séparation (pointillés) */
-  --screen-zoom: 1.7;            /* agrandissement à l'ÉCRAN seulement (l'impression reste à la taille réelle) */
+  --ticket-w: 72mm;
+  --ticket-pad: 4mm 3mm 5mm;
+  --ink: #101010;
+  width: var(--ticket-w);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: var(--ticket-pad);
+  display: flex;
+  flex-direction: column;
+  gap: 3.4mm;
+  background: #fff;
+  color: var(--ink);
+  zoom: 1.7;
+  box-shadow: 0 10px 30px rgb(9 48 93 / 14%);
 }
 
-/* ==========================================================================
-   2. TEXTES (noir pur : meilleure lisibilité à l'impression thermique)
-   ========================================================================== */
-.tk-company { --size: 30px; --weight: 700; --width: 100%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; }
-.tk-info    { --size: 7.5px; --weight: 400; --width: 78%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; }          /* RCCM, NIU, adresse, email, site */
-.tk-date    { --size: 11px; --weight: 700; --width: 78%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; }
-.tk-name    { --size: 10.5px; --weight: 400; --width: 78%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; }       /* nom du client */
-.tk-number  { --size: 9.5px; --weight: 400; --width: 78%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; margin-top: 6px; }  /* numéro de facture */
-.tk-label   { --size: 14px; --weight: 800; --width: 78%; --lh: 1.1; --ls: 0.01em; --x: 0px; --y: 0px; text-transform: uppercase; }  /* DÉTAIL, MODALITÉS DE PAIEMENT */
-.tk-item    { --size: 16px; --weight: 400; --width: 78%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; }          /* nom de la prestation */
-.tk-ref     { --size: 9px; --weight: 400; --width: 78%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; }           /* référence, à droite */
-.tk-options { --size: 9.5px; --weight: 400; --width: 78%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; }       /* · couleur · Papier de luxe */
-.tk-calc    { --size: 10.5px; --weight: 700; --width: 78%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; }      /* 1 000 x 33 · 33 000 xaf */
-.tk-total   { --size: 20px; --weight: 800; --width: 78%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; text-transform: uppercase; }
-.tk-paid    { --size: 12.5px; --weight: 700; --width: 78%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; text-transform: uppercase; }
-.tk-text    { --size: 12px; --weight: 400; --width: 78%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; }        /* modalités de paiement */
-.tk-slogan  { --size: 11px; --weight: 400; --width: 78%; --lh: 1.15; --ls: 0em; --x: 0px; --y: 0px; }
+.tk-ticket p { margin: 0; color: var(--ink); }
+.tk-header { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 5mm; min-height: 37mm; }
+.tk-issuer { min-width: 0; }
+.tk-logo { width: 20mm; height: 20mm; margin-bottom: 3mm; border: 0.35mm solid var(--ink); display: grid; place-items: center; font-size: 8px; font-weight: 700; }
+.tk-issuer-lines { display: flex; flex-direction: column; gap: 0.5mm; }
+.tk-recipient { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.tk-title { margin: 0; font-family: var(--f-acumin); font-size: 16px; font-weight: 800; line-height: 0.95; }
+.tk-invoice-number { font-size: 10px; line-height: 1.05; }
+.tk-meta-line { font-size: 6.3px; line-height: 1.05; }
+.tk-client-block { margin-top: 2mm; display: flex; flex-direction: column; align-items: flex-start; gap: 0.45mm; }
+.tk-client-name { font-size: 7.5px; line-height: 1.1; }
+.tk-small { font-size: 5.4px; line-height: 1.05; overflow-wrap: anywhere; }
+.tk-rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 0.35mm dashed var(--ink); }
+.tk-details { display: flex; flex-direction: column; gap: 3mm; }
+.tk-row { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
+.tk-columns { padding-bottom: 2mm; border-bottom: 0.3mm dashed var(--ink); }
+.tk-column-title { font-size: 6px; font-weight: 800; line-height: 1; }
+.tk-amount { flex: 0 0 auto; white-space: nowrap; text-align: right; }
+.tk-groups { display: flex; flex-direction: column; gap: 3.4mm; }
+.tk-group { display: flex; flex-direction: column; gap: 0.6mm; }
+.tk-item { min-width: 0; font-size: 8.3px; line-height: 1; overflow-wrap: anywhere; }
+.tk-item-amount { font-size: 7.4px; line-height: 1; }
+.tk-detail-lines { display: flex; flex-direction: column; gap: 0.3mm; }
+.tk-totals { display: flex; flex-direction: column; gap: 0.8mm; }
+.tk-total-label, .tk-total-value { font-size: 9px; line-height: 1.05; }
+.tk-net-label, .tk-net-value { font-size: 10px; font-weight: 800; line-height: 1.05; }
+.tk-words { display: flex; flex-direction: column; gap: 0.8mm; }
+.tk-words-title { font-size: 6.1px; font-weight: 800; line-height: 1.05; }
+.tk-words-text { font-size: 6.1px; line-height: 1.05; }
+.tk-footer { margin-top: 11mm; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.8mm; }
+.tk-thanks { font-size: 9px; font-weight: 800; line-height: 1.05; }
+.tk-footer-line { font-size: 6px; line-height: 1.05; }
+.tk-website { margin-top: 1mm !important; font-size: 6px; letter-spacing: 0.12em; line-height: 1.05; }
 
-/* ==========================================================================
-   3. MISE EN FORME
-   ========================================================================== */
-.tk-ticket { width: var(--ticket-w); max-width: 100%; margin: 0 auto; padding: var(--ticket-pad); background: #fff; color: #000; display: flex; flex-direction: column; gap: var(--block-gap); zoom: var(--screen-zoom); box-shadow: 0 10px 30px rgb(9 48 93 / 14%); }
-.tk-ticket p, .tk-ticket span { color: #000; margin: 0; }
-.tk-center  { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1px; }
-.tk-head    { margin-bottom: 8px; }
-.tk-rule    { border: 0; border-top: var(--rule); margin: 0; height: 0; }
-.tk-rule-double { border-bottom: var(--rule); height: 1.5px; }   /* double trait : === */
-.tk-meta    { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 4px; }
-.tk-company-lines { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 0; text-align: left; overflow-wrap: anywhere; }
-.tk-client  { flex: 0 1 auto; max-width: 42%; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
-.tk-label   { margin-bottom: 18px; }
-.tk-groups  { display: flex; flex-direction: column; gap: var(--group-gap); }
-.tk-group   { display: flex; flex-direction: column; gap: 1px; }
-.tk-line    { display: flex; flex-direction: column; gap: 7px; }
-.tk-row     { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.tk-row > p:first-child { min-width: 0; overflow-wrap: anywhere; }
-.tk-amount  { white-space: nowrap; text-align: right; }
-.tk-options { display: flex; flex-wrap: wrap; gap: 0 7px; }
-.tk-totals  { display: flex; flex-direction: column; gap: 16px; }
-.tk-modalites { margin-top: 6px; }
-.tk-modalites .tk-label { margin-bottom: 10px; }
-.tk-lines   { display: flex; flex-direction: column; gap: 0; }
-
-/* ==========================================================================
-   IMPRESSION : le ticket seul, à sa taille réelle
-   ========================================================================== */
 @media print {
-  .tk-ticket { zoom: 1; box-shadow: none; width: var(--ticket-w); max-width: none; margin: 0 auto; }  /* centré sur les 80 mm du rouleau */
+  .tk-ticket { zoom: 1; box-shadow: none; width: var(--ticket-w); max-width: none; margin: 0 auto; }
   .tk-ticket * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

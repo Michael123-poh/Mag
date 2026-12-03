@@ -91,7 +91,7 @@ export default function PrestationNouveau() {
             {view === 1 && (
               <div className="nc-grid grid">
                 <Field label="Client" error={errors.client} className="nc-full">
-                  <ClientPicker value={v.client} onChange={set('client')} invalid={!!errors.client} />
+                  <ClientPicker allowRepresentant value={v.client} onChange={set('client')} invalid={!!errors.client} />
                 </Field>
                 <Field label="Nom de la prestation" error={errors.titre} className="nc-full">
                   <TextInput value={v.titre} onChange={set('titre')} invalid={!!errors.titre} aria-label="Nom de la prestation" />

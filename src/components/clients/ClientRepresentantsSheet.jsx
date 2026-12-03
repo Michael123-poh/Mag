@@ -42,8 +42,8 @@ export default function ClientRepresentantsSheet({ client, onClose }) {
         <header className="cl-rep-header">
           <div>
             <p className="t cl-rep-kicker">Entreprise</p>
-            <h2 id="cl-rep-title" className="t cl-rep-title">{client.nom}</h2>
-            <p className="t cl-rep-subtitle">Représentants</p>
+            <h2 id="cl-rep-title" className="t cl-rep-title">{String(client.nom).toLocaleUpperCase('fr')}</h2>
+            <p className="t cl-rep-subtitle">Clients de l'entreprise · Représentants</p>
           </div>
           <button ref={closeRef} type="button" aria-label="Fermer" onClick={onClose} className="cl-rep-close">
             <X size={20} />
@@ -51,19 +51,19 @@ export default function ClientRepresentantsSheet({ client, onClose }) {
         </header>
 
         <section aria-label="Représentants enregistrés" className="cl-rep-list">
-          <h3 className="t cl-rep-section-title">Contacts de l’entreprise</h3>
+          <h3 className="t cl-rep-section-title">Entreprise et représentants</h3>
           {error ? (
             <p role="alert" className="t cl-rep-empty">{error.message}</p>
           ) : !data ? (
             <p className="t cl-rep-empty">Chargement des représentants…</p>
           ) : data.representants.length === 0 ? (
-            <p className="t cl-rep-empty">Aucun représentant enregistré pour le moment.</p>
+            <p className="t cl-rep-empty">Aucun client/représentant enregistré pour le moment.</p>
           ) : (
             <ul className="cl-rep-items">
               {data.representants.map((representant) => (
                 <li key={representant.id} className="cl-rep-item">
                   <div className="min-w-0">
-                    <p className="t cl-rep-name">{representant.nom}</p>
+                    <p className="t cl-rep-name">{String(representant.nom).toLocaleUpperCase('fr')}</p>
                     {representant.fonction && <p className="t cl-rep-meta">{representant.fonction}</p>}
                     {representant.telephone && <p className="t cl-rep-meta">{representant.telephone}</p>}
                     {representant.email && <p className="t cl-rep-meta break-all">{representant.email}</p>}

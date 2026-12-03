@@ -5,6 +5,20 @@ import { addMonths, asyncJson, monthStart, today, toId, toneOf } from '../util.j
 const router = Router()
 const STATUTS = ['payee', 'partielle', 'impayee']
 const PERIODES = ['mois', '3m', '6m', '1a']
+let clientNiuColumn
+
+async function hasClientNiuColumn() {
+  if (clientNiuColumn === true) return true
+  try {
+    await queryOne('SELECT niu FROM clients LIMIT 0')
+    clientNiuColumn = true
+    return true
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err
+    clientNiuColumn = false
+    return false
+  }
+}
 
 // Filtre par statut sur des nombres (encaissé / total) plutôt que sur le texte de la vue : indépendant des collations MySQL
 const STATUT_SQL = {
@@ -63,12 +77,14 @@ router.get('/:id', async (req, res, next) => {
   try {
     const id = toId(req.params.id)
     if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
+    const niuDisponible = await hasClientNiuColumn()
 
     const f = await queryOne(
       `SELECT vf.id AS id, vf.numero AS numero, vf.date_emission AS emission, vf.periode_debut AS periodeDebut, vf.date_limite AS echeance,
               vf.total AS total, vf.encaisse AS encaisse, vf.reste AS reste, vf.statut AS statut,
               c.id AS clientId, c.code AS clientCode, c.nom AS clientNom, c.telephone AS telephone, c.email AS email,
               c.adresse AS adresse, c.ville AS ville, c.forme_juridique AS formeJuridique, c.activite AS activite,
+              ${niuDisponible ? 'c.niu' : 'NULL'} AS niu,
               e.nom AS emisePar
          FROM v_factures vf JOIN clients c ON c.id = vf.client_id LEFT JOIN employes e ON e.id = vf.created_by
         WHERE vf.id = ?`,
@@ -129,7 +145,7 @@ router.get('/:id', async (req, res, next) => {
 
     res.json({
       facture: { id: f.id, numero: f.numero, emission: f.emission, periodeDebut: f.periodeDebut, echeance: f.echeance, statut: f.statut, emisePar: f.emisePar, total: f.total, encaisse: f.encaisse, reste: f.reste },
-      client: { id: f.clientId, code: f.clientCode, nom: f.clientNom, telephone: f.telephone, email: f.email, adresse: f.adresse, ville: f.ville, formeJuridique: f.formeJuridique, activite: f.activite },
+      client: { id: f.clientId, code: f.clientCode, nom: f.clientNom, telephone: f.telephone, email: f.email, adresse: f.adresse, ville: f.ville, niu: f.niu, formeJuridique: f.formeJuridique, activite: f.activite },
       groupes,
       paiements,
       entreprise,

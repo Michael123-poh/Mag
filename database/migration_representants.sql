@@ -14,3 +14,7 @@ CREATE TABLE IF NOT EXISTS `representants` (
   CONSTRAINT `fk_representants_client`
     FOREIGN KEY (`client_id`) REFERENCES `clients` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Le représentant choisi au moment d'un bon de production est conservé sur la prestation.
+ALTER TABLE `prestations`
+  ADD COLUMN IF NOT EXISTS `representant_id` INT UNSIGNED NULL;

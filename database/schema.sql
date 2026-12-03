@@ -66,6 +66,7 @@ CREATE TABLE clients (
   ville          VARCHAR(80)  NULL,
   forme_juridique VARCHAR(40) NULL,              -- Particulier, SARL, SA… (« Particulier » = client de type Personne)
   activite       VARCHAR(60)  NULL,
+  niu            VARCHAR(40)  NULL,
   chiffre_affaire DECIMAL(14,0) NULL,            -- en xaf
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -114,6 +115,11 @@ CREATE TABLE prestations (
   FOREIGN KEY (responsable_id)     REFERENCES employes(id)
   -- Ce qui a été commandé (pages, produits, prix) est dans prestation_lignes ; les prix viennent de la grille « tarifs ».
 );
+
+ALTER TABLE prestations
+  ADD COLUMN representant_id INT UNSIGNED NULL,
+  ADD KEY idx_prestations_representant (representant_id),
+  ADD CONSTRAINT fk_prestations_representant FOREIGN KEY (representant_id) REFERENCES representants(id) ON DELETE SET NULL;
 
 -- Grille des tarifs (catalogue des produits et finitions proposés en impression, photocopie…)
 CREATE TABLE tarifs (

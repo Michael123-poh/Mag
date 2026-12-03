@@ -83,6 +83,9 @@ export default function ClientNouveau() {
                 <Field label="Numéro" error={errors.numero} className="nc-full">
                   <PhoneField country={v.pays} number={v.numero} onCountry={set('pays')} onNumber={set('numero')} invalid={!!errors.numero} />
                 </Field>
+                <Field label="NIU (facultatif)" className="nc-full">
+                  <TextInput value={v.niu} onChange={set('niu')} maxLength={40} aria-label="Numéro d'identifiant unique du client" />
+                </Field>
                 <Field label="Email" error={errors.email} className="nc-full">
                   <TextInput
                     type="email"

@@ -82,7 +82,11 @@ export default function Clients() {
       )}
 
       <div className="cl-table pb-6">
-        <ClientsTable clients={data.clients} onManageRepresentants={setRepresentantsClient} />
+        <ClientsTable
+          clients={data.clients}
+          onManageRepresentants={setRepresentantsClient}
+          onOpenClient={(client) => navigate(`/clients/${client.id}`)}
+        />
         <Pagination
           prefix="cl-pager"
           page={data.page}

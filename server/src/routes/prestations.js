@@ -11,8 +11,23 @@ const TYPES = { impression: 'Impression', photocopie: 'Photocopie', saisie: 'Sai
 const PRODUCTION = { livre: 'livre', encours: 'en_cours', afaire: 'a_faire' }
 const REGLEMENT = ['paye', 'acompte', 'non-paye']
 const PERIODE = ['ce-mois', '3m', '6m', '1a']
+const maj = (value) => String(value ?? '').toLocaleUpperCase('fr')
 
 const one = (v) => (typeof v === 'string' ? v : '')
+
+let representantsTable
+async function hasRepresentantsTable() {
+  if (representantsTable === true) return true
+  try {
+    await queryOne('SELECT id FROM representants LIMIT 0')
+    representantsTable = true
+    return true
+  } catch (err) {
+    if (err?.code !== 'ER_NO_SUCH_TABLE') throw err
+    representantsTable = false
+    return false
+  }
+}
 
 // Paiement de la facture liée à la prestation, en code numérique : 2 = payée, 1 = acompte, 0 = impayée, NULL = pas encore facturée
 // (comparaison sur des nombres : indépendante des collations MySQL)
@@ -69,6 +84,21 @@ const FROM = `FROM prestations p
 // ----- Création d'une prestation (formulaire en plusieurs parties) -----------------------------------
 // Trois services : photocopie (prix de la page), mise en page (pages x prix) et impression (lignes de la grille des tarifs).
 const SERVICES = { photocopie: 'Photocopie', 'mise-en-page': 'Mise en page', impression: 'Impression' }
+let prestationRepresentantColumn
+
+async function hasRepresentantColumn() {
+  if (prestationRepresentantColumn === true) return true
+  try {
+    await queryOne('SELECT representant_id FROM prestations LIMIT 0')
+    prestationRepresentantColumn = true
+    return true
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err
+    prestationRepresentantColumn = false
+    return false
+  }
+}
+
 const COULEURS = ['N/B', 'Quadri']
 const FORMATS = ['A4', 'A3']
 const TIRAGES = ['Recto', 'Recto/Verso']
@@ -77,6 +107,7 @@ const PRIX_PHOTOCOPIE_DEFAUT = 50 // xaf la page, si la grille n'a pas de ligne 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 const commun = {
   client_id: z.number().int().positive(),
+  representant_id: z.number().int().positive().nullable().optional(),
   titre: z.string().trim().min(2).max(200),
   date_livraison: date,
   notes: z.string().trim().max(1000).optional().default(''),
@@ -138,22 +169,35 @@ router.get(
 router.get(
   '/clients',
   asyncJson(async (req) => {
+    let representantsDisponibles = await hasRepresentantsTable()
     const words = String(typeof req.query.q === 'string' ? req.query.q : '')
       .trim()
       .slice(0, 80)
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 4)
-    const where = words.map(() => '(c.nom LIKE ? OR c.code LIKE ?)').join(' AND ')
-    const params = words.flatMap((w) => [`%${w}%`, `%${w}%`])
-    return query(
-      `SELECT c.id AS id, c.code AS code, c.nom AS nom, c.ville AS ville
+    const params = words.flatMap((w) => representantsDisponibles ? [`%${w}%`, `%${w}%`, `%${w}%`, `%${w}%`, `%${w}%`] : [`%${w}%`, `%${w}%`])
+    const sql = (withRepresentants) => `SELECT c.id AS id, c.code AS code, c.nom AS nom, c.ville AS ville,
+              tc.libelle AS type
          FROM clients c
-        ${where ? `WHERE ${where}` : ''}
+         JOIN types_client tc ON tc.id = c.type_client_id
+        ${words.length ? `WHERE ${words.map(() => `(c.nom LIKE ? OR c.code LIKE ?${withRepresentants ? ' OR EXISTS (SELECT 1 FROM representants r WHERE r.client_id = c.id AND (r.nom LIKE ? OR r.email LIKE ? OR r.telephone LIKE ?))' : ''})`).join(' AND ')}` : ''}
         ORDER BY ${words.length ? 'COALESCE(NULLIF(LOCATE(?, c.nom), 0), 999), ' : ''}c.updated_at DESC, c.nom
-        LIMIT 8`,
-      words.length ? [...params, words[0]] : [],
-    )
+        LIMIT 100`
+    let clients
+    try {
+      clients = await query(
+        sql(representantsDisponibles),
+        words.length ? [...params, words[0]] : [],
+      )
+    } catch (err) {
+      if (!representantsDisponibles || err?.code !== 'ER_NO_SUCH_TABLE') throw err
+      representantsDisponibles = false
+      representantsTable = false
+      const fallbackParams = words.flatMap((w) => [`%${w}%`, `%${w}%`])
+      clients = await query(sql(false), words.length ? [...fallbackParams, words[0]] : [])
+    }
+    return clients.map((c) => ({ ...c, nom: maj(c.nom), representants: [] }))
   }),
 )
 
@@ -167,6 +211,14 @@ router.post('/', async (req, res, next) => {
 
     if (!(await queryOne('SELECT id FROM clients WHERE id = ?', [p.client_id]))) {
       return res.status(400).json({ error: 'Client introuvable' })
+    }
+    const keepRepresentant = Boolean(p.representant_id && await hasRepresentantColumn())
+    if (p.representant_id && !keepRepresentant) {
+      return res.status(503).json({ error: 'La base doit être mise à jour avec database/migration_representants.sql avant d’enregistrer le représentant sur la prestation' })
+    }
+    if (keepRepresentant) {
+      const representant = await queryOne('SELECT id FROM representants WHERE id = ? AND client_id = ?', [p.representant_id, p.client_id])
+      if (!representant) return res.status(400).json({ error: 'Le représentant choisi ne correspond pas à cette entreprise' })
     }
     const type = await queryOne('SELECT id FROM types_prestation WHERE libelle = ?', [SERVICES[p.service]])
 
@@ -230,9 +282,11 @@ router.post('/', async (req, res, next) => {
           )
           const reference = `BP${String(last.n + 1).padStart(3, '0')}RT${yy}`
           const [ins] = await conn.execute(
-            `INSERT INTO prestations (reference, client_id, type_prestation_id, responsable_id, titre, details, quantite, tarif, statut_production, date_echeance)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'a_faire', ?)`,
-            [reference, p.client_id, type.id, req.user.id, p.titre, details, quantite, total, p.date_livraison],
+            `INSERT INTO prestations (reference, client_id, type_prestation_id, responsable_id, ${keepRepresentant ? 'representant_id, ' : ''}titre, details, quantite, tarif, statut_production, date_echeance)
+             VALUES (?, ?, ?, ?, ${keepRepresentant ? '?, ' : ''}?, ?, ?, ?, 'a_faire', ?)`,
+            keepRepresentant
+              ? [reference, p.client_id, type.id, req.user.id, p.representant_id, p.titre, details, quantite, total, p.date_livraison]
+              : [reference, p.client_id, type.id, req.user.id, p.titre, details, quantite, total, p.date_livraison],
           )
           for (const l of lignes) {
             await conn.execute(
@@ -261,21 +315,38 @@ router.post('/', async (req, res, next) => {
 
 // ----- Fiche d'une prestation (fenêtre ouverte au clic sur une ligne de la liste) ----------------------
 const STATUTS = ['a_faire', 'en_cours', 'livre']
+let livraisonColumn
+
+async function hasLivraisonColumn() {
+  if (livraisonColumn === undefined) {
+    try {
+      await queryOne('SELECT date_livraison FROM prestations LIMIT 0')
+      livraisonColumn = true
+    } catch (err) {
+      if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err
+      livraisonColumn = false
+    }
+  }
+  return livraisonColumn
+}
 
 router.get(
   '/:id',
   asyncJson(async (req, res) => {
     const id = toId(req.params.id)
+    const representantDisponible = await hasRepresentantColumn()
     const p = id
       ? await queryOne(
           `SELECT p.id AS id, p.reference AS reference, p.titre AS titre, p.details AS details, p.quantite AS quantite,
                   p.tarif AS tarif, p.statut_production AS statut, p.date_echeance AS echeance,
                   p.date_livraison AS livraison, p.created_at AS cree, tp.libelle AS service,
                   c.id AS client_id, c.nom AS client, c.code AS client_code, c.telephone AS telephone,
+                  ${representantDisponible ? 'r.nom AS representant, r.fonction AS fonction_representant,' : 'NULL AS representant, NULL AS fonction_representant,'}
                   e.nom AS responsable, ${PAIEMENT_SQL} AS paiement
              FROM prestations p
              JOIN clients c ON c.id = p.client_id
              JOIN types_prestation tp ON tp.id = p.type_prestation_id
+             ${representantDisponible ? 'LEFT JOIN representants r ON r.id = p.representant_id AND r.client_id = c.id' : ''}
              LEFT JOIN employes e ON e.id = p.responsable_id
             WHERE p.id = ?`,
           [id],
@@ -315,7 +386,8 @@ router.get(
       : []
 
     // Pour une prestation créée par formulaire, « details » = résumé des lignes + « — » + informations diverses
-    const notes = lignes.length ? (p.details?.includes(' — ') ? p.details.slice(p.details.indexOf(' — ') + 3) : '') : (p.details ?? '')
+    const notesBrutes = lignes.length ? (p.details?.includes(' — ') ? p.details.slice(p.details.indexOf(' — ') + 3) : '') : (p.details ?? '')
+    const notes = notesBrutes
 
     return {
       id: p.id,
@@ -332,6 +404,7 @@ router.get(
       facture,
       versements,
       client: { id: p.client_id, nom: p.client, code: p.client_code, telephone: p.telephone },
+      representant: p.representant ? { nom: p.representant, fonction: p.fonction_representant } : null,
       lignes,
       notes,
     }
@@ -426,14 +499,13 @@ router.patch('/:id/statut', async (req, res, next) => {
     if (current.statut === 'livre' && statut !== 'livre') {
       return res.status(409).json({ error: 'Cette prestation est livrée : son statut ne peut plus être modifié' })
     }
-    // Livré : la date de livraison est celle d'aujourd'hui (si elle n'était pas déjà renseignée) ; sinon elle est effacée
+    const dateDisponible = await hasLivraisonColumn()
     await query(
-      `UPDATE prestations SET statut_production = ?,
-              date_livraison = CASE WHEN ? = 'livre' THEN COALESCE(date_livraison, ?) ELSE NULL END
+      `UPDATE prestations SET statut_production = ?${dateDisponible ? ", date_livraison = CASE WHEN ? = 'livre' THEN COALESCE(date_livraison, ?) ELSE NULL END" : ''}
         WHERE id = ?`,
-      [statut, statut, today(), id],
+      dateDisponible ? [statut, statut, today(), id] : [statut, id],
     )
-    const row = await queryOne('SELECT statut_production AS statut, date_livraison AS livraison FROM prestations WHERE id = ?', [id])
+    const row = await queryOne(`SELECT statut_production AS statut${dateDisponible ? ', date_livraison AS livraison' : ', NULL AS livraison'} FROM prestations WHERE id = ?`, [id])
     res.json(row)
   } catch (err) {
     next(err)

@@ -13,6 +13,20 @@ const PALIERS = ['10', '20', '50', '70', '100'] // en milliers de xaf
 const ANCIENNETE = { '1m': 1, '3m': 3, '6m': 6, '1a': 12, '3a': 36 } // en mois (client existant depuis au moins ...)
 
 const one = (v) => (typeof v === 'string' ? v : '')
+let niuColumnAvailable
+
+async function clientNiuAvailable() {
+  if (niuColumnAvailable === true) return true
+  try {
+    await queryOne('SELECT niu FROM clients LIMIT 0')
+    niuColumnAvailable = true
+    return true
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR') throw err
+    niuColumnAvailable = false
+    return false
+  }
+}
 
 // Filtre enregistré d'une carte -> paramètres du même format que l'URL
 const toParams = (f) => ({
@@ -89,6 +103,7 @@ const NewClient = z.object({
   ville: z.string().trim().min(2).max(80),
   telephone: z.string().trim().regex(/^\+\d{1,3} \d{6,12}$/),
   email: z.string().trim().email().max(160),
+  niu: z.string().trim().max(40).optional().default(''),
   forme_juridique: z.enum(FORMES),
   activite: z.enum(ACTIVITES),
   chiffre_affaire: z.number().int().min(0).max(1e12).nullable(),
@@ -108,7 +123,7 @@ router.post('/', async (req, res, next) => {
   try {
     const parsed = NewClient.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Informations invalides : vérifiez les champs' })
-    const c = parsed.data
+    const c = { ...parsed.data, nom: parsed.data.nom.toLocaleUpperCase('fr') }
 
     if (await queryOne('SELECT id FROM clients WHERE email = ?', [c.email])) {
       return res.status(409).json({ error: 'Un client avec cet e-mail existe déjà' })
@@ -117,6 +132,8 @@ router.post('/', async (req, res, next) => {
     // Particulier = client « Personne » ; toute autre forme juridique = « Entreprise »
     const isPerson = c.forme_juridique === 'Particulier'
     const type = await queryOne('SELECT id FROM types_client WHERE libelle = ?', [isPerson ? 'Personne' : 'Entreprise'])
+    const hasNiu = await clientNiuAvailable()
+    if (c.niu && !hasNiu) return res.status(503).json({ error: 'Exécutez database/migration_client_niu.sql pour enregistrer le NIU du client' })
 
     // Le code (ex. CL-EN012) dépend de l'identifiant : on l'ajuste juste après l'insertion, dans la même transaction
     const conn = await pool.getConnection()
@@ -124,9 +141,11 @@ router.post('/', async (req, res, next) => {
       await conn.beginTransaction()
       const tmp = `TMP-${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`.slice(0, 20)
       const [ins] = await conn.execute(
-        `INSERT INTO clients (code, nom, type_client_id, telephone, email, ville, forme_juridique, activite, chiffre_affaire)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [tmp, c.nom, type.id, c.telephone, c.email, c.ville, c.forme_juridique, c.activite, c.chiffre_affaire],
+        `INSERT INTO clients (code, nom, type_client_id, telephone, email, ville, forme_juridique, activite${hasNiu ? ', niu' : ''}, chiffre_affaire)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?${hasNiu ? ', ?' : ''}, ?)`,
+        hasNiu
+          ? [tmp, c.nom, type.id, c.telephone, c.email, c.ville, c.forme_juridique, c.activite, c.niu || null, c.chiffre_affaire]
+          : [tmp, c.nom, type.id, c.telephone, c.email, c.ville, c.forme_juridique, c.activite, c.chiffre_affaire],
       )
       const code = `CL-${isPerson ? 'PE' : 'EN'}${String(ins.insertId).padStart(3, '0')}`
       await conn.execute('UPDATE clients SET code = ? WHERE id = ?', [code, ins.insertId])
@@ -160,11 +179,11 @@ router.get('/:id/representants', async (req, res, next) => {
     if (!client) return res.status(404).json({ error: 'Client introuvable' })
     if (client.type !== 'Entreprise') return res.status(400).json({ error: 'Les reprÃ©sentants concernent uniquement les entreprises' })
     const representants = await query(
-      `SELECT id, nom, fonction, telephone, email, created_at AS cree
+      `SELECT id, nom, fonction, telephone, email, created_at AS cree, 'representant' AS origine
          FROM representants WHERE client_id = ? ORDER BY nom, id`,
       [id],
     )
-    res.json({ client, representants })
+    res.json({ client, representants: [{ id: `client-${id}`, nom: client.nom, fonction: 'Client de l’entreprise', origine: 'client' }, ...representants] })
   } catch (err) {
     if (err?.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ error: 'Table representants manquante : importez database/migration_representants.sql' })
     next(err)
@@ -184,7 +203,7 @@ router.post('/:id/representants', async (req, res, next) => {
     )
     if (!client) return res.status(404).json({ error: 'Client introuvable' })
     if (client.type !== 'Entreprise') return res.status(400).json({ error: 'Les reprÃ©sentants concernent uniquement les entreprises' })
-    const r = parsed.data
+    const r = { ...parsed.data, nom: parsed.data.nom.toLocaleUpperCase('fr') }
     const result = await query(
       `INSERT INTO representants (client_id, nom, fonction, telephone, email)
        VALUES (?, ?, ?, ?, ?)`,
