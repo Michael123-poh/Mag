@@ -25,7 +25,9 @@ export const config = {
   cookieName: 'gaia_session',
   cookieSecure: env.COOKIE_SECURE ? env.COOKIE_SECURE === 'true' : isProd,
   corsOrigin: env.CORS_ORIGIN || '',
-  trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : 0,
+  // Hostinger passe les requetes Node.js par un reverse proxy et transmet X-Forwarded-For.
+  // En production, faire confiance a ce premier proxy pour Express et express-rate-limit.
+  trustProxy: env.TRUST_PROXY !== undefined ? Number(env.TRUST_PROXY) : isProd ? 1 : 0,
   // Lecture des machines sur le réseau (SNMP, lecture seule)
   machines: {
     enabled: env.MACHINES_POLL !== 'off',
