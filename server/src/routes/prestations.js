@@ -500,11 +500,16 @@ router.patch('/:id/statut', async (req, res, next) => {
       return res.status(409).json({ error: 'Cette prestation est livrée : son statut ne peut plus être modifié' })
     }
     const dateDisponible = await hasLivraisonColumn()
-    await query(
-      `UPDATE prestations SET statut_production = ?${dateDisponible ? ", date_livraison = CASE WHEN ? = 'livre' THEN COALESCE(date_livraison, ?) ELSE NULL END" : ''}
-        WHERE id = ?`,
-      dateDisponible ? [statut, statut, today(), id] : [statut, id],
-    )
+    if (!dateDisponible) {
+      await query('UPDATE prestations SET statut_production = ? WHERE id = ?', [statut, id])
+    } else if (statut === 'livre') {
+      await query(
+        'UPDATE prestations SET statut_production = ?, date_livraison = COALESCE(date_livraison, ?) WHERE id = ?',
+        [statut, today(), id],
+      )
+    } else {
+      await query('UPDATE prestations SET statut_production = ?, date_livraison = NULL WHERE id = ?', [statut, id])
+    }
     const row = await queryOne(`SELECT statut_production AS statut${dateDisponible ? ', date_livraison AS livraison' : ', NULL AS livraison'} FROM prestations WHERE id = ?`, [id])
     res.json(row)
   } catch (err) {
