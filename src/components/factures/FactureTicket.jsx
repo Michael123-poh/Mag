@@ -7,7 +7,7 @@ import { nombreEnLettres } from '../../lib/nombreEnLettres.js'
 const upper = (value) => String(value ?? '').toLocaleUpperCase('fr')
 
 function Money({ value }) {
-  return <>{new Intl.NumberFormat('en-US').format(Math.round(Number(value) || 0))}<sup className="tk-currency">FCFA</sup></>
+  return <>{new Intl.NumberFormat('en-US').format(Math.round(Number(value) || 0))}<span className="tk-currency">FCFA</span></>
 }
 
 function Row({ left, right, strong = false }) {

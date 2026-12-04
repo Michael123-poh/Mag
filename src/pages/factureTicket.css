@@ -17,21 +17,22 @@
 }
 
 .tk-ticket p { margin: 0; color: var(--ink); }
+.tk-ticket, .tk-ticket * { font-family: Nunito, sans-serif; }
 .tk-header { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 5mm; min-height: 34mm; }
 .tk-issuer { min-width: 0; }
 .tk-logo { width: 20mm; height: 13mm; margin-bottom: 0.7mm; display: flex; align-items: center; }
 .tk-logo img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; object-position: left center; transform: translate(-1mm, -1.5mm); }
 .tk-issuer-lines { display: flex; flex-direction: column; gap: 0.1mm; margin-top: -0.5mm; }
 .tk-recipient { min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: flex-start; }
-.tk-title { align-self: flex-end; width: 20mm; margin: 0; font-family: var(--f-acumin); font-size: 21px; font-weight: 800; line-height: 0.95; text-align: right; }
+.tk-title { align-self: flex-end; width: 20mm; margin: 0; font-size: 20px; font-weight: 800; line-height: 0.95; text-align: right; }
 .tk-invoice-meta { width: 20mm; margin-top: 0.3mm; margin-left: calc(100% - 20mm); }
 .tk-invoice-number { font-size: 14.5px; line-height: 1.05; }
 .tk-meta-line { font-size: 10px; line-height: 1.05; }
-.tk-client-block { width: 20mm; margin-top: 1.3mm; margin-left: calc(100% - 20mm); display: flex; flex-direction: column; align-items: flex-start; gap: 0.1mm; }
+.tk-client-block { width: 20mm; margin-top: 1.7mm; margin-left: calc(100% - 20mm); display: flex; flex-direction: column; align-items: flex-start; gap: 0.1mm; }
 .tk-client-name { font-size: 11.8px; line-height: 1.1; }
 .tk-small { font-size: 8.5px; line-height: 0.98; overflow-wrap: anywhere; }
-.tk-agent { font-size: 7.8px; }
-.tk-currency { margin-left: 0.2mm; font-size: 0.62em; line-height: 0; vertical-align: super; }
+.tk-agent { font-size: 7.4px; }
+.tk-currency { margin-left: 0.2mm; font-size: 0.72em; line-height: inherit; vertical-align: baseline; }
 .tk-rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 0.35mm dashed var(--ink); }
 .tk-details { display: flex; flex-direction: column; gap: 2.2mm; }
 .tk-row { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
