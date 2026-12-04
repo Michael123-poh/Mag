@@ -114,7 +114,7 @@ export default function FactureTicket({ data }) {
           <h1 className="t tk-title">FACTURE</h1>
           <div className="tk-invoice-meta">
             <p className="t tk-invoice-number">{f.numero}</p>
-            <p className="t tk-small">AGENT : {upper(f.emisePar || '—')}</p>
+            <p className="t tk-small tk-agent">AGENT : {upper(f.emisePar || '—')}</p>
           </div>
           <div className="tk-client-block">
             <p className="t tk-small">ADRESSÉ À</p>

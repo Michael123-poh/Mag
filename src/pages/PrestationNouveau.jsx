@@ -210,10 +210,10 @@ export default function PrestationNouveau() {
           )}
 
           {view === 2 ? (
-            <div className="pn-service-actions flex w-full items-center justify-between gap-4">
-              <button type="button" onClick={addService} disabled={locked || sending || v.services.length >= 9} className="t pn-add rounded-full bg-gaia-700 px-5 py-2 text-white disabled:opacity-60">
+            <div className={`pn-service-actions flex w-full items-center gap-4 ${v.service === 'conception-graphique' ? 'justify-end' : 'justify-between'}`}>
+              {v.service !== 'conception-graphique' && <button type="button" onClick={addService} disabled={locked || sending || v.services.length >= 9} className="t pn-add rounded-full bg-gaia-700 px-5 py-2 text-white disabled:opacity-60">
                 + Ajouter un service
-              </button>
+              </button>}
               <button type="submit" disabled={locked || sending} className="t nc-button pn-service-validate rounded-full bg-gaia-900 text-white disabled:opacity-60">
                 Valider
               </button>
