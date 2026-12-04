@@ -91,7 +91,7 @@ CREATE TABLE representants (
 -- ----------------------------------------------------------------------------
 CREATE TABLE types_prestation (
   id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  libelle VARCHAR(60) NOT NULL UNIQUE            -- Impression, Photocopie, Saisie, Mise en page
+  libelle VARCHAR(60) NOT NULL UNIQUE            -- Impression, Photocopie, Saisie, Mise en page, Conception Graphique
 );
 
 CREATE TABLE prestations (
@@ -681,7 +681,7 @@ INSERT INTO types_transaction (code, libelle, sens) VALUES
   ('autre',            'Autre dépense',            'decaissement');
 
 INSERT INTO types_client (libelle)     VALUES ('Entreprise'), ('Personne');
-INSERT INTO types_prestation (libelle) VALUES ('Impression'), ('Photocopie'), ('Saisie'), ('Mise en page');
+INSERT INTO types_prestation (libelle) VALUES ('Impression'), ('Photocopie'), ('Saisie'), ('Mise en page'), ('Conception Graphique');
 INSERT INTO types_projet (libelle)     VALUES ('Branding'), ('Logo'), ('Packaging');
 
 INSERT INTO parametres (cle, valeur) VALUES ('taux_epargne', '30'), ('objectif_mensuel', '1200000'), ('machines_intervalle_secondes', '20'), ('machines_releve_minutes', '5');

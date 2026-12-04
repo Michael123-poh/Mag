@@ -7,7 +7,13 @@ import { addMonths, asyncJson, monthStart, toId, today } from '../util.js'
 const router = Router()
 
 // Valeurs acceptées pour chaque filtre (tout le reste est ignoré)
-const TYPES = { impression: 'Impression', photocopie: 'Photocopie', saisie: 'Saisie', 'mise-en-page': 'Mise en page' }
+const TYPES = {
+  impression: 'Impression',
+  photocopie: 'Photocopie',
+  saisie: 'Saisie',
+  'mise-en-page': 'Mise en page',
+  'conception-graphique': 'Conception Graphique',
+}
 const PRODUCTION = { livre: 'livre', encours: 'en_cours', afaire: 'a_faire' }
 const REGLEMENT = ['paye', 'acompte', 'non-paye']
 const PERIODE = ['ce-mois', '3m', '6m', '1a']
@@ -82,8 +88,8 @@ const FROM = `FROM prestations p
          JOIN types_prestation tp ON tp.id = p.type_prestation_id`
 
 // ----- Création d'une prestation (formulaire en plusieurs parties) -----------------------------------
-// Trois services : photocopie (prix de la page), mise en page (pages x prix) et impression (lignes de la grille des tarifs).
-const SERVICES = { photocopie: 'Photocopie', 'mise-en-page': 'Mise en page', impression: 'Impression' }
+// Services : photocopie (prix/page), mise en page (pages x prix), conception (forfait) et impression (grille des tarifs).
+const SERVICES = { photocopie: 'Photocopie', 'mise-en-page': 'Mise en page', impression: 'Impression', 'conception-graphique': 'Conception Graphique' }
 let prestationRepresentantColumn
 
 async function hasRepresentantColumn() {
@@ -126,6 +132,11 @@ const NewPrestation = z.discriminatedUnion('service', [
     service: z.literal('mise-en-page'),
     pages: z.number().int().min(1).max(100_000),
     prix_page: z.number().int().min(1).max(100_000_000),
+  }),
+  z.object({
+    ...commun,
+    service: z.literal('conception-graphique'),
+    prix_total: z.number().int().min(1).max(100_000_000),
   }),
   z.object({
     ...commun,
@@ -221,6 +232,11 @@ router.post('/', async (req, res, next) => {
       if (!representant) return res.status(400).json({ error: 'Le représentant choisi ne correspond pas à cette entreprise' })
     }
     const type = await queryOne('SELECT id FROM types_prestation WHERE libelle = ?', [SERVICES[p.service]])
+    if (!type) {
+      return res.status(503).json({
+        error: `Le type « ${SERVICES[p.service]} » manque dans types_prestation. Exécutez database/migration_types_prestation.sql.`,
+      })
+    }
 
     // Lignes de la prestation, avec les prix de la grille
     let lignes
@@ -245,6 +261,10 @@ router.post('/', async (req, res, next) => {
       lignes = [{ tarif_id: null, libelle: 'Mise en page', couleur: null, format: null, tirage: null, quantite: p.pages, prix: p.prix_page }]
       resume = `${p.pages} pages`
       quantite = p.pages
+    } else if (p.service === 'conception-graphique') {
+      lignes = [{ tarif_id: null, libelle: 'Conception graphique', couleur: null, format: null, tirage: null, quantite: 1, prix: p.prix_total }]
+      resume = 'Conception graphique'
+      quantite = 1
     } else {
       const ids = [...new Set(p.lignes.map((l) => l.tarif_id))]
       const rows = await query(

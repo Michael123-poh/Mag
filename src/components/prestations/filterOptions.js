@@ -9,6 +9,7 @@ export const categories = [
       { value: 'photocopie', label: 'Photocopie' },
       { value: 'saisie', label: 'Saisie' },
       { value: 'mise-en-page', label: 'Mise en page' },
+      { value: 'conception-graphique', label: 'Conception graphique' },
     ],
   },
   {
@@ -59,6 +60,7 @@ const typeText = {
   photocopie: 'de type photocopie',
   saisie: 'de type saisie',
   'mise-en-page': 'de type mise en page',
+  'conception-graphique': 'de type conception graphique',
 }
 const productionText = { livre: 'livrées', encours: 'en cours de production', afaire: 'à faire' }
 const reglementText = { paye: 'payées', acompte: 'avec acompte', 'non-paye': 'non payées' }
@@ -70,7 +72,13 @@ const periodeText = {
 }
 
 // Mots affichés sur la carte active quand son filtre est personnalisé
-const cardType = { impression: 'Impression', photocopie: 'Photocopie', saisie: 'Saisie', 'mise-en-page': 'Mise en page' }
+const cardType = {
+  impression: 'Impression',
+  photocopie: 'Photocopie',
+  saisie: 'Saisie',
+  'mise-en-page': 'Mise en page',
+  'conception-graphique': 'Conception graphique',
+}
 const cardProduction = { livre: 'livrées', encours: 'en cours', afaire: 'à faire' }
 const cardReglement = { paye: 'payées', acompte: 'avec acompte', 'non-paye': 'non payées' }
 const cardPeriode = { 'ce-mois': 'ce mois', '3m': '3 derniers mois', '6m': '6 derniers mois', '1a': 'dernière année' }

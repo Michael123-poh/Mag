@@ -19,13 +19,39 @@ function Row({ left, right, strong = false }) {
 const Rule = () => <hr className="tk-rule" />
 
 function operationsOf(group) {
+  const lignes = (group.details || []).map((detail) => {
+    const parts = String(detail.libelle || '').split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean)
+    const premier = parts.shift() || group.titre
+    const estDimension = /^\d+(?:[.,]\d+)?\s*(?:mm|cm)?\s*[*x×]\s*\d+/i.test(premier)
+    return {
+      detail,
+      base: estDimension ? group.titre : premier,
+      caracteristiques: estDimension ? [premier, ...parts] : parts,
+    }
+  })
+  const variantesParBase = new Map()
+  const varianteRegex = /couleur|monochrome|mono(?:chrome)?|noir\s*(?:et|&)\s*blanc|\bN\/B\b|quadri/i
+  for (const ligne of lignes) {
+    const baseKey = upper(ligne.base).trim()
+    const variante = ligne.caracteristiques.find((part) => varianteRegex.test(part))
+    const variantes = variantesParBase.get(baseKey) || new Set()
+    if (variante) variantes.add(variante.toLocaleUpperCase('fr'))
+    variantesParBase.set(baseKey, variantes)
+  }
+
   const operations = new Map()
-  for (const detail of group.details || []) {
-    const parts = String(detail.libelle || '').split(/\s+(?:-|·)\s+/).map((part) => part.trim()).filter(Boolean)
-    const titre = parts.shift() || group.titre
-    const operation = operations.get(titre) || { titre, details: [] }
-    operation.details.push({ ...detail, caracteristiques: parts.join(' · ') })
-    operations.set(titre, operation)
+  for (const ligne of lignes) {
+    const baseKey = upper(ligne.base).trim()
+    const variante = ligne.caracteristiques.find((part) => varianteRegex.test(part))
+    const variantesDistinctes = variantesParBase.get(baseKey)?.size > 1
+    const titre = variantesDistinctes && variante ? `${ligne.base} · ${variante}` : ligne.base
+    const key = variantesDistinctes ? `${baseKey}:${upper(variante || '').trim()}` : baseKey
+    const operation = operations.get(key) || { titre, details: [] }
+    const caracteristiques = variantesDistinctes
+      ? ligne.caracteristiques.filter((part) => part !== variante)
+      : ligne.caracteristiques
+    operation.details.push({ ...ligne.detail, caracteristiques: caracteristiques.join(' · ') })
+    operations.set(key, operation)
   }
   return [...operations.values()]
 }
@@ -83,8 +109,10 @@ export default function FactureTicket({ data }) {
 
         <div className="tk-recipient">
           <h1 className="t tk-title">FACTURE</h1>
-          <p className="t tk-invoice-number">{f.numero}</p>
-          <p className="t tk-meta-line">AGENT : {upper(f.emisePar || '—')}</p>
+          <div className="tk-invoice-meta">
+            <p className="t tk-invoice-number">{f.numero}</p>
+            <p className="t tk-small">AGENT : {upper(f.emisePar || '—')}</p>
+          </div>
           <div className="tk-client-block">
             <p className="t tk-small">ADRESSÉ À</p>
             <p className="t tk-client-name">{upper(c.nom)}</p>

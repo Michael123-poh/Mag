@@ -141,6 +141,15 @@ export default function PrestationNouveau() {
               </div>
             )}
 
+            {view === 2 && v.service === 'conception-graphique' && (
+              <div className="nc-grid grid">
+                <Field label="Prix forfaitaire" error={errors.prixTotal} className="nc-full">
+                  <NumberInput value={v.prixTotal} onChange={set('prixTotal')} invalid={!!errors.prixTotal} suffix="xaf" maxLength={10} aria-label="Prix forfaitaire de la conception graphique" />
+                </Field>
+                <Total total={total} />
+              </div>
+            )}
+
             {view === 2 && v.service === 'impression' && (
               <LineBuilder tarifs={options.tarifs} lignes={v.lignes} onChange={set('lignes')} error={errors.lignes} />
             )}

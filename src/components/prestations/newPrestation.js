@@ -3,12 +3,13 @@
 export const emptyPrestation = {
   client: null, // { id, nom, code }
   titre: '',
-  service: '', // photocopie | mise-en-page | impression
+  service: '', // photocopie | mise-en-page | impression | conception-graphique
   pages: '', // photocopie, mise en page
   couleur: '', // photocopie : N/B ou Quadri
   format: 'A4', // photocopie (presque toujours A4)
   tirage: '', // photocopie : Recto ou Recto/Verso
   prixPage: '', // mise en page
+  prixTotal: '', // conception graphique : forfait
   lignes: [], // impression : [{ tarifId, reference, libelle, prix, quantite }]
   date: '', // date de livraison
   notes: '',
@@ -32,6 +33,8 @@ export function checkStep(view, v) {
     } else if (v.service === 'mise-en-page') {
       if (!(Number(v.pages) >= 1)) e.pages = 'Indiquez le nombre de pages'
       if (!(Number(v.prixPage) >= 1)) e.prixPage = 'Indiquez le prix de la page'
+    } else if (v.service === 'conception-graphique') {
+      if (!(Number(v.prixTotal) >= 1)) e.prixTotal = 'Indiquez le prix forfaitaire de la conception'
     } else if (v.lignes.length === 0) {
       e.lignes = 'Ajoutez au moins un produit'
     }
@@ -52,6 +55,10 @@ export function linesOf(v, prixPhotocopie) {
     const p = Number(v.prixPage) || 0
     return [{ label: 'Mise en page', quantite: q, prix: p, total: q * p }]
   }
+  if (v.service === 'conception-graphique') {
+    const p = Number(v.prixTotal) || 0
+    return [{ label: 'Conception graphique', quantite: 1, prix: p, total: p }]
+  }
   return v.lignes.map((l) => ({ label: l.libelle, quantite: l.quantite, prix: l.prix, total: l.quantite * l.prix }))
 }
 
@@ -62,5 +69,6 @@ export function toBody(v) {
   const base = { client_id: v.client.id, representant_id: v.client.representant?.id ?? null, titre: v.titre.trim(), service: v.service, date_livraison: v.date, notes: v.notes.trim() }
   if (v.service === 'photocopie') return { ...base, pages: Number(v.pages), couleur: v.couleur, format: v.format, tirage: v.tirage }
   if (v.service === 'mise-en-page') return { ...base, pages: Number(v.pages), prix_page: Number(v.prixPage) }
+  if (v.service === 'conception-graphique') return { ...base, prix_total: Number(v.prixTotal) }
   return { ...base, lignes: v.lignes.map((l) => ({ tarif_id: l.tarifId, quantite: l.quantite, prix: l.prix })) }
 }
