@@ -1,6 +1,6 @@
 import './clientNouveau.css'
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client.js'
 import { useApi } from '../hooks/useApi.js'
 import { useWizard } from '../hooks/useWizard.js'
@@ -9,19 +9,41 @@ import DoneScreen from '../components/wizard/DoneScreen.jsx'
 import { Field, NumberInput, SelectInput, TextInput } from '../components/wizard/Fields.jsx'
 import WizardStepper from '../components/wizard/WizardStepper.jsx'
 import PhoneField from '../components/clients/PhoneField.jsx'
-import { checkActivite, checkContact, emptyClient, toBody } from '../components/clients/newClient.js'
+import { checkActivite, checkContact, COUNTRIES, emptyClient, toBody } from '../components/clients/newClient.js'
 
 const PARTS = 2 // nombre de parties du formulaire
 
 export default function ClientNouveau() {
   const navigate = useNavigate()
-  const { data: options, error: optionsError, reload } = useApi('/clients/options')
+  const { id: clientId } = useParams()
+  const { data: resource, error: optionsError, reload } = useApi(clientId ? `/clients/${clientId}` : '/clients/options')
   const { step, view, setView, locked, tried, setTried, attachForm, swap, shakeInvalid, fieldsProps } = useWizard()
   const [v, setV] = useState(emptyClient)
   const [sending, setSending] = useState(false)
   const [serverError, setServerError] = useState('')
   const [code, setCode] = useState('')
 
+  useEffect(() => {
+    if (!clientId || !resource?.client) return
+    const client = resource.client
+    const telephone = String(client.telephone ?? '')
+    const country = COUNTRIES.find((entry) => telephone.startsWith(`${entry.dial} `)) ?? COUNTRIES[0]
+    const number = telephone.startsWith(`${country.dial} `) ? telephone.slice(country.dial.length + 1).replace(/\D/g, '') : telephone.replace(/\D/g, '')
+    setV({
+      ...emptyClient,
+      nom: client.nom ?? '',
+      ville: client.ville ?? '',
+      email: client.email ?? '',
+      forme: client.forme_juridique ?? '',
+      activite: client.activite ?? '',
+      pays: country.code,
+      numero: number,
+      niu: client.niu ?? '',
+      chiffre: client.chiffre_affaire ?? '',
+    })
+  }, [clientId, resource])
+
+  const options = clientId ? resource && { formes: resource.formes, activites: resource.activites } : resource
   if (!options || optionsError) return <PageStatus loading={!optionsError} error={optionsError} onRetry={reload} />
 
   const set = (key) => (value) => setV((prev) => ({ ...prev, [key]: value }))
@@ -50,8 +72,8 @@ export default function ClientNouveau() {
     setSending(true)
     setServerError('')
     try {
-      const res = await api('/clients', { method: 'POST', body: toBody(v) })
-      setCode(res.code)
+      const res = await api(clientId ? `/clients/${clientId}` : '/clients', { method: clientId ? 'PATCH' : 'POST', body: toBody(v) })
+      setCode(res.code ?? resource?.client?.code ?? '')
       setView('done')
     } catch (err) {
       setServerError(err.message)
@@ -63,12 +85,12 @@ export default function ClientNouveau() {
   return (
     <div className="nc-page">
       <header>
-        <h2 className="t nc-title">Nouveau Partenaire</h2>
-        <p className="t nc-subtitle">Un nouveau partenaire, Une nouvelle histoire</p>
+        <h2 className="t nc-title">{clientId ? 'Modifier le partenaire' : 'Nouveau Partenaire'}</h2>
+        <p className="t nc-subtitle">{clientId ? 'Mettre à jour les informations du client' : 'Un nouveau partenaire, Une nouvelle histoire'}</p>
       </header>
 
       {view === 'done' ? (
-        <DoneScreen message={`Partenaire enregistré${code ? ` · ${code}` : ''}`} buttonLabel="Retour aux clients" onButton={() => navigate('/clients')} />
+        <DoneScreen message={`${clientId ? 'Partenaire modifié' : 'Partenaire enregistré'}${code ? ` · ${code}` : ''}`} buttonLabel="Retour aux clients" onButton={() => navigate('/clients')} />
       ) : (
         <form ref={attachForm} onSubmit={submit} noValidate className="nc-form mx-auto flex flex-col items-center">
           <div {...fieldsProps}>
@@ -122,7 +144,7 @@ export default function ClientNouveau() {
           )}
 
           <button type="submit" disabled={locked || sending} className="t nc-button rounded-full bg-gaia-900 text-white disabled:opacity-60">
-            {view < PARTS ? 'Suivant' : sending ? 'Enregistrement…' : 'Valider'}
+            {view < PARTS ? 'Suivant' : sending ? 'Enregistrement…' : clientId ? 'Enregistrer les modifications' : 'Valider'}
           </button>
 
           {!locked && (

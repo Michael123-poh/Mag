@@ -86,6 +86,8 @@ export default function Clients() {
           clients={data.clients}
           onManageRepresentants={setRepresentantsClient}
           onOpenClient={(client) => navigate(`/clients/${client.id}`)}
+          onEditClient={(client) => navigate(`/clients/${client.id}/modifier`)}
+          onNotifyClient={(client) => navigate(`/clients/${client.id}/notifier`, { state: { client } })}
         />
         <Pagination
           prefix="cl-pager"

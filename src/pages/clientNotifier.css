@@ -1,0 +1,16 @@
+.cn-page { --form-w: 600px; --form-top: 70px; --button-top: 18px; }
+.cn-form { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.cn-form > .nc-group { width: 100%; }
+.cn-form > .nc-group, .cn-send-section { text-align: left; }
+.cn-form > .nc-group .nc-label { width: 100%; text-align: left; }
+.cn-form > .nc-group .nc-field { text-align: left; }
+.cn-send-section { display: grid; width: 100%; gap: 12px; }
+.cn-channels { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 12px; margin-top: 10px; }
+.cn-channels button { display: inline-flex; width: 48px; height: 48px; align-items: center; justify-content: center; border: 1px solid rgb(9 48 93 / 18%); border-radius: 50%; background: white; color: var(--color-gaia-900); transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
+.cn-channels button:hover { border-color: var(--color-gaia-700); }
+.cn-channels button.selected { border-color: var(--color-gaia-900); background: var(--color-gaia-900); color: white; }
+.cn-channels button.selected .nc-field { color: white; }
+.cn-contact-field { width: 100%; }
+.cn-send { align-self: center; margin-top: 0; }
+.cn-back { display: inline-flex; align-items: center; justify-content: center; gap: 7px; align-self: center; margin-top: 0; }
+@media (max-width: 600px) { .cn-page { --page-pad-top: 32px; --page-pad-x: 6vw; --form-top: 48px; } }

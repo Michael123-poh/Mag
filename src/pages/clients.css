@@ -27,6 +27,10 @@
 
 .cl-th           { --size: 18px; --weight: 400; --width: 60%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
 .cl-name         { --size: 22px; --weight: 510; --width: 70%; --lh: 1;   --ls: 0em; --x: 0px; --y: 0px; }
+.cl-action-item  { --size: 15px; --weight: 500; --width: 100%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
+.cl-action-trigger { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; transition: background-color 0.15s ease; }
+.cl-action-trigger:hover { background: #fff; }
+.cl-action-trigger:focus-visible { outline-offset: 2px; }
 .cl-code         { --size: 12px; --weight: 300; --width: 70%; --lh: 1;   --ls: 0em; --x: 0px; --y: 0px; }
 .cl-type         { --size: 22px; --weight: 510; --width: 70%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
 .cl-contact      { --size: 22px; --weight: 510; --width: 70%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }

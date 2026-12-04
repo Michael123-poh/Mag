@@ -216,6 +216,51 @@ router.post('/:id/representants', async (req, res, next) => {
   }
 })
 
+router.get('/:id', async (req, res, next) => {
+  const id = toId(req.params.id)
+  if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
+  try {
+    const hasNiu = await clientNiuAvailable()
+    const client = await queryOne(
+      `SELECT c.id, c.code, c.nom, c.ville, c.telephone, c.email, ${hasNiu ? 'c.niu' : 'NULL AS niu'},
+              c.forme_juridique, c.activite, c.chiffre_affaire AS chiffre_affaire
+         FROM clients c WHERE c.id = ?`,
+      [id],
+    )
+    if (!client) return res.status(404).json({ error: 'Client introuvable' })
+    res.json({ client, formes: FORMES, activites: ACTIVITES })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.patch('/:id', async (req, res, next) => {
+  const id = toId(req.params.id)
+  const parsed = NewClient.safeParse(req.body)
+  if (!id || !parsed.success) return res.status(400).json({ error: 'Informations invalides : vérifiez les champs' })
+  try {
+    const c = { ...parsed.data, nom: parsed.data.nom.toLocaleUpperCase('fr') }
+    if (!(await queryOne('SELECT id FROM clients WHERE id = ?', [id]))) return res.status(404).json({ error: 'Client introuvable' })
+    if (await queryOne('SELECT id FROM clients WHERE email = ? AND id <> ?', [c.email, id])) {
+      return res.status(409).json({ error: 'Un autre client utilise déjà cet e-mail' })
+    }
+    const isPerson = c.forme_juridique === 'Particulier'
+    const type = await queryOne('SELECT id FROM types_client WHERE libelle = ?', [isPerson ? 'Personne' : 'Entreprise'])
+    const hasNiu = await clientNiuAvailable()
+    if (c.niu && !hasNiu) return res.status(503).json({ error: 'Exécutez database/migration_client_niu.sql pour enregistrer le NIU du client' })
+    await query(
+      `UPDATE clients SET nom = ?, ville = ?, type_client_id = ?, telephone = ?, email = ?, forme_juridique = ?, activite = ?, chiffre_affaire = ?${hasNiu ? ', niu = ?' : ''} WHERE id = ?`,
+      hasNiu
+        ? [c.nom, c.ville, type.id, c.telephone, c.email, c.forme_juridique, c.activite, c.chiffre_affaire, c.niu || null, id]
+        : [c.nom, c.ville, type.id, c.telephone, c.email, c.forme_juridique, c.activite, c.chiffre_affaire, id],
+    )
+    res.json({ id })
+  } catch (err) {
+    if (err?.code === 'ER_BAD_FIELD_ERROR') return res.status(503).json({ error: 'Colonnes manquantes : exécutez les migrations client GAIA' })
+    next(err)
+  }
+})
+
 const PAGE_SIZE = 10
 
 router.get(
@@ -231,7 +276,7 @@ router.get(
     const offset = (page - 1) * PAGE_SIZE // entiers calculés ici : sûrs à écrire dans la requête
 
     const rows = await query(
-      `SELECT c.id AS id, c.code AS code, c.nom AS nom, tc.libelle AS type, c.telephone AS telephone,
+      `SELECT c.id AS id, c.code AS code, c.nom AS nom, tc.libelle AS type, c.telephone AS telephone, c.email AS email,
               c.updated_at AS maj, COALESCE(s.solde_du, 0) AS solde
          ${FROM}
         ${where}

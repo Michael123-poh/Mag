@@ -4,6 +4,7 @@ import RequireAuth from './components/layout/RequireAuth.jsx'
 import Caisse from './pages/Caisse.jsx'
 import CaisseHistorique from './pages/CaisseHistorique.jsx'
 import ClientNouveau from './pages/ClientNouveau.jsx'
+import ClientNotifier from './pages/ClientNotifier.jsx'
 import Clients from './pages/Clients.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import FactureDocument from './pages/FactureDocument.jsx'
@@ -30,6 +31,8 @@ export default function App() {
           <Route path="login" element={<Login />} />
           <Route element={<RequireAuth bare />}>
             <Route path="clients/nouveau" element={<ClientNouveau />} />
+            <Route path="clients/:id/modifier" element={<ClientNouveau />} />
+            <Route path="clients/:id/notifier" element={<ClientNotifier />} />
             <Route path="prestations/nouveau" element={<PrestationNouveau />} />
             <Route path="stock/nouveau" element={<StockNouveau />} />
             <Route path="stock/produit/nouveau" element={<StockProduitNouveau />} />
