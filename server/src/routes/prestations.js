@@ -21,6 +21,19 @@ const maj = (value) => String(value ?? '').toLocaleUpperCase('fr')
 
 const one = (v) => (typeof v === 'string' ? v : '')
 
+let prestationServiceKeyColumn
+async function hasPrestationServiceKeyColumn() {
+  if (prestationServiceKeyColumn !== undefined) return prestationServiceKeyColumn
+  try {
+    await queryOne('SELECT service_key FROM prestation_lignes LIMIT 0')
+    prestationServiceKeyColumn = true
+  } catch (err) {
+    if (err?.code !== 'ER_BAD_FIELD_ERROR' && err?.code !== 'ER_NO_SUCH_TABLE') throw err
+    prestationServiceKeyColumn = false
+  }
+  return prestationServiceKeyColumn
+}
+
 let representantsTable
 async function hasRepresentantsTable() {
   if (representantsTable === true) return true
@@ -51,7 +64,7 @@ const toParams = (f) => ({
 })
 
 // Construit le WHERE (et ses paramètres) à partir des filtres
-function buildFilter(p, t) {
+function buildFilter(p, t, supportsServiceKey = true) {
   const q = one(p.q).trim().slice(0, 80)
   const type = TYPES[one(p.type)]
   const production = PRODUCTION[one(p.production)]
@@ -65,9 +78,14 @@ function buildFilter(p, t) {
     params.push(`%${q}%`, `%${q}%`, `%${q}%`)
   }
   if (type) {
-    const serviceKey = one(p.type)
-    where.push('(tp.libelle = ? OR EXISTS (SELECT 1 FROM prestation_lignes pl WHERE pl.prestation_id = p.id AND pl.service_key = ?))')
-    params.push(type, serviceKey)
+    if (supportsServiceKey) {
+      const serviceKey = one(p.type)
+      where.push('(tp.libelle = ? OR EXISTS (SELECT 1 FROM prestation_lignes pl WHERE pl.prestation_id = p.id AND pl.service_key = ?))')
+      params.push(type, serviceKey)
+    } else {
+      where.push('tp.libelle = ?')
+      params.push(type)
+    }
   }
   if (production) {
     where.push('p.statut_production = ?')
@@ -581,8 +599,9 @@ router.get(
   '/',
   asyncJson(async (req) => {
     const t = today()
+    const supportsServiceKey = await hasPrestationServiceKeyColumn()
 
-    const { where, params } = buildFilter(req.query, t)
+    const { where, params } = buildFilter(req.query, t, supportsServiceKey)
     const rows = await query(
       `SELECT p.id AS id, p.reference AS reference, p.titre AS titre, p.details AS details,
               p.tarif AS tarif, p.statut_production AS statut, p.date_echeance AS echeance, c.nom AS client,
@@ -598,7 +617,7 @@ router.get(
     const cards = await loadCards(req.user.id, 'prestations')
     const folders = []
     for (const card of cards) {
-      const f = buildFilter(toParams(card.filters), t)
+      const f = buildFilter(toParams(card.filters), t, supportsServiceKey)
       const n = await queryOne(`SELECT COUNT(*) AS n ${FROM} ${f.where}`, f.params)
       folders.push({ slot: card.slot, filters: card.filters, custom: card.custom, count: n.n })
     }

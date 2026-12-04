@@ -210,7 +210,7 @@ export default function PrestationNouveau() {
           )}
 
           {view === 2 ? (
-            <div className={`pn-service-actions flex w-full items-center gap-4 ${v.service === 'conception-graphique' ? 'justify-end' : 'justify-between'}`}>
+            <div className="pn-service-actions flex w-full items-center justify-center gap-4">
               {v.service !== 'conception-graphique' && <button type="button" onClick={addService} disabled={locked || sending || v.services.length >= 9} className="t pn-add rounded-full bg-gaia-700 px-5 py-2 text-white disabled:opacity-60">
                 + Ajouter un service
               </button>}
