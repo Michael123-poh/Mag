@@ -4,14 +4,17 @@ import gaiaLogo from '../../assets/Gaia_logo_principal@3x.png'
 import { fmtMoney } from '../../lib/format.js'
 import { nombreEnLettres } from '../../lib/nombreEnLettres.js'
 
-const fcfa = (value) => `${new Intl.NumberFormat('en-US').format(Math.round(Number(value) || 0))}FCFA`
 const upper = (value) => String(value ?? '').toLocaleUpperCase('fr')
+
+function Money({ value }) {
+  return <>{new Intl.NumberFormat('en-US').format(Math.round(Number(value) || 0))}<sup className="tk-currency">FCFA</sup></>
+}
 
 function Row({ left, right, strong = false }) {
   return (
     <div className={`tk-row${strong ? ' tk-row-strong' : ''}`}>
       <p className={`t ${strong ? 'tk-net-label' : 'tk-total-label'}`}>{left}</p>
-      <p className={`t tk-amount ${strong ? 'tk-net-value' : 'tk-total-value'}`}>{right}</p>
+      <p className={`t tk-amount ${strong ? 'tk-net-value' : 'tk-total-value'}`}><Money value={right} /></p>
     </div>
   )
 }
@@ -93,7 +96,7 @@ export default function FactureTicket({ data }) {
     { value: e.telephone || '00237 674 410 693' },
     { value: e.email || 'hello@gaiaimagine.com', email: true },
   ].filter((line) => line.value)
-  const infosClient = [c.niu && `NIU.${c.niu}`, c.telephone, c.adresse, c.ville].filter(Boolean)
+  const infosClient = [c.niu && `NIU.${c.niu}`, c.telephone, c.adresse, 'DOUALA-CAMEROUN'].filter(Boolean)
 
   return (
     <article ref={measure} className="tk-ticket">
@@ -139,14 +142,14 @@ export default function FactureTicket({ data }) {
                     <div className="tk-operation" key={`${operation.titre}-${operationIndex}`}>
                       <div className="tk-row tk-item-row">
                         <p className="t tk-item">{upper(operation.titre)}</p>
-                        {!sousOperations && <p className="t tk-item-amount tk-amount">{fcfa(montantOperation)}</p>}
+                        {!sousOperations && <p className="t tk-item-amount tk-amount"><Money value={montantOperation} /></p>}
                       </div>
                       {operation.details.map((detail, detailIndex) => (
                         <div className="tk-operation-line" key={detailIndex}>
                           {sousOperations && (
                             <div className="tk-row tk-operation-heading">
                               <p className="t tk-small">{upper(detail.caracteristiques || detail.libelle || operation.titre)}</p>
-                              <p className="t tk-small tk-amount">{fcfa(detail.total ?? Number(detail.quantite || 0) * Number(detail.prixUnitaire || 0))}</p>
+                              <p className="t tk-small tk-amount"><Money value={detail.total ?? Number(detail.quantite || 0) * Number(detail.prixUnitaire || 0)} /></p>
                             </div>
                           )}
                           {!sousOperations && detail.caracteristiques && <p className="t tk-small tk-operation-specs">{upper(detail.caracteristiques)}</p>}
@@ -160,7 +163,7 @@ export default function FactureTicket({ data }) {
                 <>
                   <div className="tk-row tk-item-row">
                     <p className="t tk-item">{upper(group.titre)}</p>
-                    <p className="t tk-item-amount tk-amount">{fcfa(group.montant)}</p>
+                    <p className="t tk-item-amount tk-amount"><Money value={group.montant} /></p>
                   </div>
                   {group.details.map((detail, detailIndex) => (
                   <div className="tk-detail-lines" key={detailIndex}>
@@ -177,9 +180,9 @@ export default function FactureTicket({ data }) {
       <Rule />
 
       <section className="tk-totals">
-        <Row left="MONTANT TOTAL" right={fcfa(montantTotal || f.total)} />
-        {remise > 0 && <Row left="REMISE EXCEPT." right={fcfa(remise)} />}
-        <Row left="NET À PAYER" right={fcfa(f.total)} strong />
+        <Row left="MONTANT TOTAL" right={montantTotal || f.total} />
+        {remise > 0 && <Row left="REMISE EXCEPT." right={remise} />}
+        <Row left="NET À PAYER" right={f.total} strong />
       </section>
 
       <hr className="tk-rule tk-rule-words" />

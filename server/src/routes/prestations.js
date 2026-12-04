@@ -65,8 +65,9 @@ function buildFilter(p, t) {
     params.push(`%${q}%`, `%${q}%`, `%${q}%`)
   }
   if (type) {
-    where.push('tp.libelle = ?')
-    params.push(type)
+    const serviceKey = one(p.type)
+    where.push('(tp.libelle = ? OR EXISTS (SELECT 1 FROM prestation_lignes pl WHERE pl.prestation_id = p.id AND pl.service_key = ?))')
+    params.push(type, serviceKey)
   }
   if (production) {
     where.push('p.statut_production = ?')
@@ -118,9 +119,8 @@ const commun = {
   date_livraison: date,
   notes: z.string().trim().max(1000).optional().default(''),
 }
-const NewPrestation = z.discriminatedUnion('service', [
+const ServiceInput = z.discriminatedUnion('service', [
   z.object({
-    ...commun,
     service: z.literal('photocopie'),
     pages: z.number().int().min(1).max(1_000_000),
     couleur: z.enum(COULEURS),
@@ -128,18 +128,15 @@ const NewPrestation = z.discriminatedUnion('service', [
     tirage: z.enum(TIRAGES),
   }),
   z.object({
-    ...commun,
     service: z.literal('mise-en-page'),
     pages: z.number().int().min(1).max(100_000),
     prix_page: z.number().int().min(1).max(100_000_000),
   }),
   z.object({
-    ...commun,
     service: z.literal('conception-graphique'),
     prix_total: z.number().int().min(1).max(100_000_000),
   }),
   z.object({
-    ...commun,
     service: z.literal('impression'),
     lignes: z
       .array(
@@ -152,6 +149,16 @@ const NewPrestation = z.discriminatedUnion('service', [
       .min(1)
       .max(30),
   }),
+])
+const LegacyPrestation = z.discriminatedUnion('service', [
+  z.object({ ...commun, service: z.literal('photocopie'), pages: z.number().int().min(1).max(1_000_000), couleur: z.enum(COULEURS), format: z.enum(FORMATS), tirage: z.enum(TIRAGES) }),
+  z.object({ ...commun, service: z.literal('mise-en-page'), pages: z.number().int().min(1).max(100_000), prix_page: z.number().int().min(1).max(100_000_000) }),
+  z.object({ ...commun, service: z.literal('conception-graphique'), prix_total: z.number().int().min(1).max(100_000_000) }),
+  z.object({ ...commun, service: z.literal('impression'), lignes: z.array(z.object({ tarif_id: z.number().int().positive(), quantite: z.number().int().min(1).max(1_000_000), prix: z.number().int().min(0).max(100_000_000).optional() })).min(1).max(30) }),
+])
+const NewPrestation = z.union([
+  z.object({ ...commun, services: z.array(ServiceInput).min(1).max(10) }),
+  LegacyPrestation,
 ])
 
 async function prixPhotocopie() {
@@ -218,7 +225,9 @@ router.post('/', async (req, res, next) => {
   try {
     const parsed = NewPrestation.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Informations invalides : vérifiez les champs' })
-    const p = parsed.data
+    const data = parsed.data
+    const services = data.services ?? [data]
+    const p = data.services ? { ...data, ...data.services[0] } : data
 
     if (!(await queryOne('SELECT id FROM clients WHERE id = ?', [p.client_id]))) {
       return res.status(400).json({ error: 'Client introuvable' })
@@ -287,6 +296,37 @@ router.post('/', async (req, res, next) => {
       resume = lignes.map((l) => `${l.quantite} × ${l.libelle}`).join(' ; ')
       quantite = lignes.reduce((n, l) => n + l.quantite, 0)
     }
+    lignes = lignes.map((line) => ({ ...line, service_key: p.service }))
+    for (const service of services.slice(1)) {
+      if (service.service === 'photocopie') {
+        const prix = await prixPhotocopie()
+        lignes.push({ service_key: service.service, tarif_id: null, libelle: `Photocopie ${service.format} - ${service.couleur} - ${service.tirage}`, couleur: service.couleur, format: service.format, tirage: service.tirage, quantite: service.pages, prix })
+        resume += ` · ${service.pages} pages · ${service.couleur} · ${service.format} · ${service.tirage}`
+      } else if (service.service === 'mise-en-page') {
+        lignes.push({ service_key: service.service, tarif_id: null, libelle: 'Mise en page', couleur: null, format: null, tirage: null, quantite: service.pages, prix: service.prix_page })
+        resume += ` · ${service.pages} pages`
+      } else if (service.service === 'conception-graphique') {
+        lignes.push({ service_key: service.service, tarif_id: null, libelle: 'Conception graphique', couleur: null, format: null, tirage: null, quantite: 1, prix: service.prix_total })
+        resume += ' · Conception graphique'
+      } else {
+        const ids = [...new Set(service.lignes.map((line) => line.tarif_id))]
+        const rows = await query(`SELECT id, libelle, prix_unitaire AS prix FROM tarifs WHERE actif = 1 AND famille <> 'Photocopie' AND id IN (${ids.map(() => '?').join(',')})`, ids)
+        if (rows.length !== ids.length) return res.status(400).json({ error: 'Un des produits choisis n\'existe plus dans la grille des tarifs' })
+        const grouped = new Map()
+        for (const line of service.lignes) {
+          const row = rows.find((item) => item.id === line.tarif_id)
+          const prix = line.prix ?? row.prix
+          const key = `${row.id}@${prix}`
+          const item = grouped.get(key) ?? { service_key: service.service, tarif_id: row.id, libelle: row.libelle, couleur: null, format: null, tirage: null, quantite: 0, prix }
+          item.quantite += line.quantite
+          grouped.set(key, item)
+        }
+        const added = [...grouped.values()]
+        lignes.push(...added)
+        resume += ` · ${added.map((line) => `${line.quantite} × ${line.libelle}`).join(' ; ')}`
+      }
+    }
+    quantite = lignes.reduce((sum, line) => sum + line.quantite, 0)
     const total = lignes.reduce((n, l) => n + l.quantite * l.prix, 0)
     const details = (p.notes ? `${resume} — ${p.notes}` : resume).slice(0, 5000)
     const yy = today().slice(2, 4)
@@ -310,9 +350,9 @@ router.post('/', async (req, res, next) => {
           )
           for (const l of lignes) {
             await conn.execute(
-              `INSERT INTO prestation_lignes (prestation_id, tarif_id, libelle, couleur, format_page, tirage, quantite, prix_unitaire, total)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-              [ins.insertId, l.tarif_id, l.libelle, l.couleur, l.format, l.tirage, l.quantite, l.prix, l.quantite * l.prix],
+            `INSERT INTO prestation_lignes (prestation_id, service_key, tarif_id, libelle, couleur, format_page, tirage, quantite, prix_unitaire, total)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [ins.insertId, l.service_key, l.tarif_id, l.libelle, l.couleur, l.format, l.tirage, l.quantite, l.prix, l.quantite * l.prix],
             )
           }
           await conn.commit()

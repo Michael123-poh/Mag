@@ -10,6 +10,7 @@ export const emptyPrestation = {
   tirage: '', // photocopie : Recto ou Recto/Verso
   prixPage: '', // mise en page
   prixTotal: '', // conception graphique : forfait
+  services: [], // services déjà configurés pour le même bon
   lignes: [], // impression : [{ tarifId, reference, libelle, prix, quantite }]
   date: '', // date de livraison
   notes: '',
@@ -21,8 +22,8 @@ export const emptyPrestation = {
 export function checkStep(view, v) {
   const e = {}
   if (view === 1) {
-    if (!v.client) e.client = 'Choisissez un client dans la liste'
-    if (v.titre.trim().length < 2) e.titre = 'Indiquez le nom de la prestation'
+    if (!v.services.length && !v.client) e.client = 'Choisissez un client dans la liste'
+    if (!v.services.length && v.titre.trim().length < 2) e.titre = 'Indiquez le nom de la prestation'
     if (!v.service) e.service = 'Choisissez un service'
   } else if (view === 2) {
     if (v.service === 'photocopie') {
@@ -46,29 +47,36 @@ export function checkStep(view, v) {
 
 // Lignes du récapitulatif : [{ label, quantite, prix, total }]
 export function linesOf(v, prixPhotocopie) {
-  if (v.service === 'photocopie') {
-    const q = Number(v.pages) || 0
-    return [{ label: `Photocopie ${v.format} · ${v.couleur || '—'} · ${v.tirage || '—'}`, quantite: q, prix: prixPhotocopie, total: q * prixPhotocopie }]
-  }
-  if (v.service === 'mise-en-page') {
-    const q = Number(v.pages) || 0
-    const p = Number(v.prixPage) || 0
-    return [{ label: 'Mise en page', quantite: q, prix: p, total: q * p }]
-  }
-  if (v.service === 'conception-graphique') {
-    const p = Number(v.prixTotal) || 0
-    return [{ label: 'Conception graphique', quantite: 1, prix: p, total: p }]
-  }
-  return v.lignes.map((l) => ({ label: l.libelle, quantite: l.quantite, prix: l.prix, total: l.quantite * l.prix }))
+  return [...(v.services ?? []), v].flatMap((service) => {
+    if (service.service === 'photocopie') {
+      const q = Number(service.pages) || 0
+      return [{ label: `Photocopie ${service.format} · ${service.couleur || '—'} · ${service.tirage || '—'}`, quantite: q, prix: prixPhotocopie, total: q * prixPhotocopie }]
+    }
+    if (service.service === 'mise-en-page') {
+      const q = Number(service.pages) || 0
+      const p = Number(service.prix_page) || Number(service.prixPage) || 0
+      return [{ label: 'Mise en page', quantite: q, prix: p, total: q * p }]
+    }
+    if (service.service === 'conception-graphique') {
+      const p = Number(service.prix_total) || Number(service.prixTotal) || 0
+      return [{ label: 'Conception graphique', quantite: 1, prix: p, total: p }]
+    }
+    return (service.lignes ?? []).map((line) => ({ label: line.libelle ?? line.reference ?? 'Impression', quantite: line.quantite, prix: line.prix, total: line.quantite * line.prix }))
+  })
 }
 
 export const totalOf = (lines) => lines.reduce((n, l) => n + l.total, 0)
 
 // Corps de la requête POST /api/prestations
 export function toBody(v) {
-  const base = { client_id: v.client.id, representant_id: v.client.representant?.id ?? null, titre: v.titre.trim(), service: v.service, date_livraison: v.date, notes: v.notes.trim() }
-  if (v.service === 'photocopie') return { ...base, pages: Number(v.pages), couleur: v.couleur, format: v.format, tirage: v.tirage }
-  if (v.service === 'mise-en-page') return { ...base, pages: Number(v.pages), prix_page: Number(v.prixPage) }
-  if (v.service === 'conception-graphique') return { ...base, prix_total: Number(v.prixTotal) }
-  return { ...base, lignes: v.lignes.map((l) => ({ tarif_id: l.tarifId, quantite: l.quantite, prix: l.prix })) }
+  const base = { client_id: v.client.id, representant_id: v.client.representant?.id ?? null, titre: v.titre.trim(), date_livraison: v.date, notes: v.notes.trim() }
+  const services = [...v.services, serviceBody(v, false)]
+  return { ...base, services }
+}
+
+export function serviceBody(v) {
+  if (v.service === 'photocopie') return { service: v.service, pages: Number(v.pages), couleur: v.couleur, format: v.format, tirage: v.tirage }
+  if (v.service === 'mise-en-page') return { service: v.service, pages: Number(v.pages), prix_page: Number(v.prixPage) }
+  if (v.service === 'conception-graphique') return { service: v.service, prix_total: Number(v.prixTotal) }
+  return { service: v.service, lignes: v.lignes.map((l) => ({ tarif_id: l.tarifId, quantite: l.quantite, prix: l.prix })) }
 }

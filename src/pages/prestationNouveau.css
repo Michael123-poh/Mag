@@ -91,6 +91,9 @@
 .pn-add-box { min-width: 0; }
 .pn-add { height: var(--add-h); width: var(--add-w); cursor: pointer; transition: opacity 0.2s ease; }
 .pn-add:disabled { opacity: 0.45; cursor: default; }
+.pn-service-actions { margin-top: var(--button-top); }
+.pn-service-actions .pn-add { width: auto; }
+.pn-service-validate { width: auto; min-width: 38%; margin-top: 0; padding-inline: 28px; }
 
 /* Total */
 .pn-total { padding: var(--total-pad); border-radius: var(--total-radius); background: #fff; }

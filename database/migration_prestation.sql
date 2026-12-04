@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS tarifs (
 CREATE TABLE IF NOT EXISTS prestation_lignes (
   id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   prestation_id INT UNSIGNED NOT NULL,
+  service_key   VARCHAR(40)  NULL,
   tarif_id      INT UNSIGNED NULL,
   libelle       VARCHAR(255) NOT NULL,
   couleur       VARCHAR(20)  NULL,                 -- photocopie : N/B ou Quadri

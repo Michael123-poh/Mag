@@ -12,7 +12,7 @@ import { ChipGroup, Field, NumberInput, TextArea, TextInput } from '../component
 import WizardStepper from '../components/wizard/WizardStepper.jsx'
 import ClientPicker from '../components/prestations/ClientPicker.jsx'
 import LineBuilder from '../components/prestations/LineBuilder.jsx'
-import { checkStep, emptyPrestation, linesOf, toBody, totalOf } from '../components/prestations/newPrestation.js'
+import { checkStep, emptyPrestation, linesOf, serviceBody, toBody, totalOf } from '../components/prestations/newPrestation.js'
 
 const PARTS = 3 // 1. client + service · 2. détail du service · 3. livraison
 
@@ -47,6 +47,17 @@ export default function PrestationNouveau() {
   const go = (to) => {
     setServerError('')
     swap(to)
+  }
+
+  const addService = () => {
+    if (Object.keys(checkStep(2, v)).length) {
+      setTried(true)
+      shakeInvalid()
+      return
+    }
+    setV((prev) => ({ ...prev, services: [...prev.services, serviceBody(prev)], service: '', pages: '', couleur: '', format: 'A4', tirage: '', prixPage: '', prixTotal: '', lignes: [] }))
+    setTried(false)
+    go(1)
   }
 
   const submit = async (e) => {
@@ -90,12 +101,18 @@ export default function PrestationNouveau() {
           <div {...fieldsProps}>
             {view === 1 && (
               <div className="nc-grid grid">
-                <Field label="Client" error={errors.client} className="nc-full">
-                  <ClientPicker allowRepresentant value={v.client} onChange={set('client')} invalid={!!errors.client} />
-                </Field>
-                <Field label="Nom de la prestation" error={errors.titre} className="nc-full">
-                  <TextInput value={v.titre} onChange={set('titre')} invalid={!!errors.titre} aria-label="Nom de la prestation" />
-                </Field>
+                {!v.services.length && <>
+                  <Field label="Client" error={errors.client} className="nc-full">
+                    <ClientPicker allowRepresentant value={v.client} onChange={set('client')} invalid={!!errors.client} />
+                  </Field>
+                  <Field label="Nom de la prestation" error={errors.titre} className="nc-full">
+                    <TextInput value={v.titre} onChange={set('titre')} invalid={!!errors.titre} aria-label="Nom de la prestation" />
+                  </Field>
+                </>}
+                {v.services.length > 0 && <div className="nc-full">
+                  <p className="t pn-line-name">Services ajoutés</p>
+                  <ul className="pn-lines">{v.services.map((service, index) => <li key={`${service.service}-${index}`} className="pn-line"><p className="t pn-line-name">{options.services.find((x) => x.value === service.service)?.label ?? service.service}</p></li>)}</ul>
+                </div>}
                 <Field label="Service" error={errors.service} className="nc-full">
                   <ChipGroup label="Service" value={v.service} onChange={set('service')} options={options.services} invalid={!!errors.service} />
                 </Field>
@@ -154,6 +171,10 @@ export default function PrestationNouveau() {
               <LineBuilder tarifs={options.tarifs} lignes={v.lignes} onChange={set('lignes')} error={errors.lignes} />
             )}
 
+            {view === 2 && v.services.length > 0 && <div className="nc-full">
+              <p className="t pn-line-name">Dans ce bon : {v.services.map((service) => options.services.find((x) => x.value === service.service)?.label ?? service.service).join(' · ')}</p>
+            </div>}
+
             {view === 3 && (
               <div className="nc-grid grid">
                 <Field label="Date de livraison" error={errors.date}>
@@ -188,9 +209,20 @@ export default function PrestationNouveau() {
             </p>
           )}
 
-          <button type="submit" disabled={locked || sending} className="t nc-button rounded-full bg-gaia-900 text-white disabled:opacity-60">
-            {view < PARTS ? 'Suivant' : sending ? 'Enregistrement…' : 'Valider'}
-          </button>
+          {view === 2 ? (
+            <div className="pn-service-actions flex w-full items-center justify-between gap-4">
+              <button type="button" onClick={addService} disabled={locked || sending || v.services.length >= 9} className="t pn-add rounded-full bg-gaia-700 px-5 py-2 text-white disabled:opacity-60">
+                + Ajouter un service
+              </button>
+              <button type="submit" disabled={locked || sending} className="t nc-button pn-service-validate rounded-full bg-gaia-900 text-white disabled:opacity-60">
+                Valider
+              </button>
+            </div>
+          ) : (
+            <button type="submit" disabled={locked || sending} className="t nc-button rounded-full bg-gaia-900 text-white disabled:opacity-60">
+              {view === 1 ? 'Suivant' : sending ? 'Enregistrement…' : 'Valider'}
+            </button>
+          )}
 
           {!locked && (
             <button type="button" onClick={() => (view === 1 ? navigate('/prestations') : go(view - 1))} className="t nc-back">
