@@ -106,7 +106,7 @@ export default function FactureTicket({ data }) {
         <div className="tk-issuer">
           <div className="tk-logo"><img src={gaiaLogo} alt="GAIA" /></div>
           <div className="tk-issuer-lines">
-            {infosEntreprise.map((line, index) => <p className={`t tk-small${line.email ? ' tk-email' : ''}`} key={`${line.value}-${index}`}>{line.email ? line.value : upper(line.value)}</p>)}
+            {infosEntreprise.map((line, index) => <p className={`t tk-small tk-issuer-info${line.email ? ' tk-email' : ''}`} key={`${line.value}-${index}`}>{line.email ? line.value : upper(line.value)}</p>)}
           </div>
         </div>
 
