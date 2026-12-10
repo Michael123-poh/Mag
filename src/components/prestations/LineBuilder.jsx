@@ -34,13 +34,19 @@ function cascade(tarifs, pick) {
   return { questions, tarif: complete && pick.famille && candidates.length === 1 ? candidates[0] : null }
 }
 
-const lineKey = (l) => `${l.tarifId}@${l.prix}`
+const lineKey = (l) => `${l.tarifId}@${l.prix}@${l.stockId ?? ''}`
+const defaultStockId = (format, defaults) => {
+  const value = String(format ?? '').toLocaleUpperCase('fr')
+  if (/\bA4\b|\bA5\b/.test(value)) return defaults?.stock_defaut_a4 ?? ''
+  if (/\bA3\b|\bSRA3\b/.test(value)) return defaults?.stock_defaut_sra3 ?? ''
+  return ''
+}
 
 // Impression : on compose la commande ligne par ligne à partir de la grille des tarifs.
 //   tarifs   : [{ id, reference, libelle, famille, format, couleur, support, prix }]
 //   lignes   : lignes déjà ajoutées · onChange : reçoit la nouvelle liste
-export default function LineBuilder({ tarifs, lignes, onChange, error }) {
-  const [pick, setPick] = useState({ famille: '', format: '', couleur: '', support: '' })
+export default function LineBuilder({ tarifs, lignes, onChange, error, stocks = [], stockDefauts = {}, familySelect = false }) {
+  const [pick, setPick] = useState({ famille: '', format: '', couleur: '', support: '', stockId: '' })
   const [quantite, setQuantite] = useState('')
   const [prixEdit, setPrixEdit] = useState({ tarifId: null, value: '' }) // prix unitaire modifié pour le produit en cours
   const familles = [...new Set(tarifs.map((t) => t.famille))]
@@ -48,9 +54,12 @@ export default function LineBuilder({ tarifs, lignes, onChange, error }) {
   // Prix unitaire proposé : celui de la grille, modifiable ; on le remet à celui de la grille dès que l'on change de produit
   const prixValue = tarif ? (prixEdit.tarifId === tarif.id ? prixEdit.value : String(tarif.prix)) : ''
   const canAdd = !!tarif && Number(quantite) >= 1 && prixValue !== ''
+  const defaultId = defaultStockId(tarif?.format, stockDefauts)
+  const defaultStock = stocks.find((stock) => stock.id === Number(defaultId))
 
   const choose = (key) => (value) => {
     const next = { ...pick, [key]: value }
+    next.stockId = ''
     // changer une réponse efface celles qui suivent
     const after = key === 'famille' ? COLUMNS : COLUMNS.slice(COLUMNS.findIndex((c) => c.key === key) + 1)
     for (const c of after) next[c.key] = ''
@@ -61,26 +70,31 @@ export default function LineBuilder({ tarifs, lignes, onChange, error }) {
     if (!canAdd) return
     const q = Number(quantite)
     const prix = Number(prixValue)
+    const stockId = pick.stockId || null
     // même produit au même prix : on additionne les quantités ; à un autre prix : nouvelle ligne
-    const existing = lignes.find((l) => lineKey(l) === `${tarif.id}@${prix}`)
+    const existing = lignes.find((l) => lineKey(l) === `${tarif.id}@${prix}@${stockId ?? ''}`)
     onChange(
       existing
         ? lignes.map((l) => (l === existing ? { ...l, quantite: l.quantite + q } : l))
-        : [...lignes, { tarifId: tarif.id, reference: tarif.reference, libelle: tarif.libelle, prix, quantite: q }],
+        : [...lignes, { tarifId: tarif.id, reference: tarif.reference, libelle: tarif.libelle, prix, quantite: q, stockId }],
     )
     setQuantite('')
-    setPick({ famille: pick.famille, format: '', couleur: '', support: '' })
+    setPick({ famille: pick.famille, format: '', couleur: '', support: '', stockId: '' })
   }
 
   return (
     <div className="nc-grid grid">
       <Field label="Prestation" className="nc-full">
-        <ChipGroup
-          label="Prestation"
-          value={pick.famille}
-          onChange={choose('famille')}
-          options={familles.map((f) => ({ value: f, label: f }))}
-        />
+        {familySelect ? (
+          <SelectInput value={pick.famille} onChange={choose('famille')} options={familles} placeholder="Choisir une prestation" label="Prestation" />
+        ) : (
+          <ChipGroup
+            label="Prestation"
+            value={pick.famille}
+            onChange={choose('famille')}
+            options={familles.map((f) => ({ value: f, label: f }))}
+          />
+        )}
       </Field>
 
       {questions.map((q) => (
@@ -91,6 +105,15 @@ export default function LineBuilder({ tarifs, lignes, onChange, error }) {
 
       {tarif && (
         <>
+          <Field label="Consommable à débiter">
+            <SelectInput
+              value={pick.stockId}
+              onChange={(value) => setPick((current) => ({ ...current, stockId: value }))}
+              options={stocks.map((stock) => ({ value: String(stock.id), label: `${stock.nom} · ${stock.unite}` }))}
+              placeholder={`Auto : ${defaultStock?.nom ?? 'non défini'}`}
+              label="Consommable à débiter"
+            />
+          </Field>
           <Field label="Quantité">
             <NumberInput
               value={quantite}
@@ -139,7 +162,8 @@ export default function LineBuilder({ tarifs, lignes, onChange, error }) {
                 <div className="min-w-0">
                   <p className="t pn-line-name">{l.libelle}</p>
                   <p className="t pn-line-sub">
-                    {fmtMoney(l.quantite)} × {fmtMoney(l.prix)} xaf
+                        {fmtMoney(l.quantite)} × {fmtMoney(l.prix)} xaf
+                        {l.stockId && ` · ${stocks.find((stock) => stock.id === Number(l.stockId))?.nom ?? 'stock choisi'}`}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">

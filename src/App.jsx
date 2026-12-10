@@ -15,6 +15,7 @@ import PrestationNouveau from './pages/PrestationNouveau.jsx'
 import Prestations from './pages/Prestations.jsx'
 import ProjetDetail from './pages/ProjetDetail.jsx'
 import ProjetNouveau from './pages/ProjetNouveau.jsx'
+import ProformaDocument from './pages/ProformaDocument.jsx'
 import Projets from './pages/Projets.jsx'
 import Rapport from './pages/Rapport.jsx'
 import Stock from './pages/Stock.jsx'
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="stock/fournisseur/nouveau" element={<StockFournisseurNouveau />} />
             <Route path="projets/nouveau" element={<ProjetNouveau />} />
             <Route path="factures/:id" element={<FactureDocument />} />
+            <Route path="prestations/:id/proforma" element={<ProformaDocument />} />
             <Route path="projets/:id/taches/nouveau" element={<TacheNouveau />} />
           </Route>
           <Route element={<RequireAuth />}>

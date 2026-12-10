@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from '../../api/client.js'
 import { useApi } from '../../hooks/useApi.js'
 import { fmtDate, fmtMoney, fmtTime } from '../../lib/format.js'
-import { Field, NumberInput } from '../wizard/Fields.jsx'
+import { Field, NumberInput, SelectInput } from '../wizard/Fields.jsx'
 import MachineForm from './MachineForm.jsx'
 
 // Réglage de la lecture automatique : à quelle fréquence on lit la machine, et à quelle fréquence on garde un relevé
@@ -14,19 +14,27 @@ function Lecture() {
   if (!data) return error ? <p className="t ps-note text-danger">{error.message}</p> : null
 
   const { limites } = data
-  const v = edit ?? { intervalle: String(data.lecture.intervalle), releve: String(data.lecture.releveMinutes) }
+  const v = edit ?? {
+    intervalle: String(data.lecture.intervalle),
+    releve: String(data.lecture.releveMinutes),
+    jourCloture: String(data.lecture.jourCloture),
+  }
   const i = Number(v.intervalle)
   const r = Number(v.releve)
+  const j = Number(v.jourCloture)
   const errIntervalle = !(i >= limites.intervalle[0] && i <= limites.intervalle[1]) ? `Entre ${limites.intervalle[0]} et ${limites.intervalle[1]} secondes` : null
   const errReleve = !(r >= limites.releve[0] && r <= limites.releve[1]) ? `Entre ${limites.releve[0]} et ${limites.releve[1]} minutes` : null
+  const errJourCloture = !(Number.isInteger(j) && j >= limites.jourCloture[0] && j <= limites.jourCloture[1])
+    ? `Entre ${limites.jourCloture[0]} et ${limites.jourCloture[1]}`
+    : null
 
   const save = async (e) => {
     e.preventDefault()
-    if (errIntervalle || errReleve || busy) return
+    if (errIntervalle || errReleve || errJourCloture || busy) return
     setBusy(true)
     setMessage({ ok: false, texte: '' })
     try {
-      await api('/parametres/lecture', { method: 'PATCH', body: { intervalle: i, releveMinutes: r } })
+      await api('/parametres/lecture', { method: 'PATCH', body: { intervalle: i, releveMinutes: r, jourCloture: j } })
       setEdit(null)
       reload()
       setMessage({ ok: true, texte: 'Enregistré : la lecture s’adapte dès le prochain tour.' })
@@ -49,10 +57,13 @@ function Lecture() {
           <Field label="Un relevé enregistré au plus toutes les" error={errReleve}>
             <NumberInput value={v.releve} onChange={(x) => setEdit({ ...v, releve: x })} invalid={!!errReleve} suffix="minutes" maxLength={4} aria-label="Fréquence des relevés" />
           </Field>
+          <Field label="Jour de clôture mensuelle" error={errJourCloture}>
+            <NumberInput value={v.jourCloture} onChange={(x) => setEdit({ ...v, jourCloture: x })} invalid={!!errJourCloture} suffix="du mois" maxLength={2} aria-label="Jour de clôture mensuelle" />
+          </Field>
         </div>
-        <p className="t ps-note">La page Rapport se met à jour à chaque lecture. Un relevé (gardé dans l'historique) n'est enregistré que si les compteurs ont changé.</p>
+        <p className="t ps-note">La page Rapport se met à jour à chaque lecture. Un relevé (gardé dans l'historique) n'est enregistré que si les compteurs ont changé. Le mois précédent est clôturé après la lecture du jour choisi. Si ce jour n'existe pas dans le mois, la clôture se fait le dernier jour.</p>
         <div className="ps-actions flex flex-wrap items-center gap-4">
-          <button type="submit" disabled={!!errIntervalle || !!errReleve || busy} className="t ps-btn rounded-full bg-gaia-700 text-white disabled:opacity-60">
+          <button type="submit" disabled={!!errIntervalle || !!errReleve || !!errJourCloture || busy} className="t ps-btn rounded-full bg-gaia-700 text-white disabled:opacity-60">
             {busy ? 'Enregistrement…' : 'Enregistrer'}
           </button>
           {message.texte && (
@@ -60,6 +71,58 @@ function Lecture() {
               {message.texte}
             </p>
           )}
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function StockDefaultsForm({ stocks, defaults, onSaved }) {
+  const [values, setValues] = useState({
+    a4: defaults.stock_defaut_a4 ? String(defaults.stock_defaut_a4) : '',
+    sra3: defaults.stock_defaut_sra3 ? String(defaults.stock_defaut_sra3) : '',
+  })
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const save = async (e) => {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setMessage('')
+    try {
+      await api('/parametres/stock-defauts', {
+        method: 'PATCH',
+        body: { a4: Number(values.a4) || null, sra3: Number(values.sra3) || null },
+      })
+      onSaved()
+      setMessage('Papiers par défaut enregistrés.')
+    } catch (err) {
+      setMessage(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const options = stocks.map((stock) => ({ value: String(stock.id), label: `${stock.nom} · ${stock.unite}` }))
+  return (
+    <section aria-label="Papiers par défaut" className="ps-card rounded-3xl bg-white">
+      <h3 className="t ps-card-title">Consommables par défaut</h3>
+      <p className="t ps-note">Utilisés automatiquement sur les services quand aucun consommable n’est choisi manuellement.</p>
+      <form onSubmit={save} className="ps-form ps-form-narrow">
+        <div className="ps-grid">
+          <Field label="Papier A4 par défaut">
+            <SelectInput value={values.a4} onChange={(a4) => setValues((v) => ({ ...v, a4 }))} options={options} placeholder="Non défini" label="Papier A4 par défaut" />
+          </Field>
+          <Field label="Papier A3 / SRA3 par défaut">
+            <SelectInput value={values.sra3} onChange={(sra3) => setValues((v) => ({ ...v, sra3 }))} options={options} placeholder="Non défini" label="Papier A3 / SRA3 par défaut" />
+          </Field>
+        </div>
+        <div className="ps-actions flex flex-wrap items-center gap-4">
+          <button type="submit" disabled={busy} className="t ps-btn rounded-full bg-gaia-700 text-white disabled:opacity-60">
+            {busy ? 'Enregistrement…' : 'Enregistrer'}
+          </button>
+          {message && <p role="status" className="t ps-note">{message}</p>}
         </div>
       </form>
     </section>
@@ -74,6 +137,7 @@ export default function MachinesPanel() {
   return (
     <div className="ps-stack">
       <Lecture />
+      {data && <StockDefaultsForm key={`${data.stockDefauts.stock_defaut_a4}-${data.stockDefauts.stock_defaut_sra3}`} stocks={data.stocks} defaults={data.stockDefauts} onSaved={reload} />}
 
       <section aria-label="Machines" className="ps-card rounded-3xl bg-white">
         <div className="ps-bar flex flex-wrap items-center justify-between">

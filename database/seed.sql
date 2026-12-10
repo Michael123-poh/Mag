@@ -263,17 +263,17 @@ INSERT INTO machine_stocks (machine_id, stock_id, compteur_code, mesure) VALUES
   (1, 6, 'Toner.C', 'niveau'),
   (2, 4, 'Ink.Black', 'niveau');
 
-INSERT INTO approvisionnements (id, stock_id, fournisseur_id, quantite, prix_unitaire, date_livraison) VALUES
-  (1, 1, 1, 130, 3500, '2026-09-10'),
-  (2, 1, 1, 80, 3500, '2026-10-22'),
-  (3, 2, 1, 10, 12000, '2026-09-12'),
-  (4, 2, 1, 10, 12000, '2026-10-20'),
-  (5, 3, 1, 16, 15000, '2026-09-15'),
-  (6, 4, 2, 10, 18500, '2026-10-15'),
-  (7, 5, 3, 4, 45000, '2026-09-02'),
-  (8, 6, 3, 4, 45000, '2026-09-02'),
-  (9, 7, 4, 1000, 60, '2026-10-10'),
-  (10, 8, 1, 300, 150, '2026-10-05');
+INSERT INTO approvisionnements (id, stock_id, fournisseur_id, quantite, conditionnement, prix_unitaire, date_livraison) VALUES
+  (1, 1, 1, 130, 500, 3500, '2026-09-10'),
+  (2, 1, 1, 80, 500, 3500, '2026-10-22'),
+  (3, 2, 1, 10, 250, 12000, '2026-09-12'),
+  (4, 2, 1, 10, 250, 12000, '2026-10-20'),
+  (5, 3, 1, 16, 250, 15000, '2026-09-15'),
+  (6, 4, 2, 10, 1, 18500, '2026-10-15'),
+  (7, 5, 3, 4, 1, 45000, '2026-09-02'),
+  (8, 6, 3, 4, 1, 45000, '2026-09-02'),
+  (9, 7, 4, 1000, 1, 60, '2026-10-10'),
+  (10, 8, 1, 300, 1, 150, '2026-10-05');
 
 INSERT INTO releves_machine (id, machine_id, releve_le, source) VALUES
   (1, 1, '2026-09-10 18:00:00', 'snmp'),

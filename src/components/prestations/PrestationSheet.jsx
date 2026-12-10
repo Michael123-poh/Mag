@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { ChevronDown, Printer, Trash2, X } from 'lucide-react'
 import { api } from '../../api/client.js'
 import { useApi } from '../../hooks/useApi.js'
 import { fmtDate, fmtMoney } from '../../lib/format.js'
+import ServiceAdditionForm from './ServiceAdditionForm.jsx'
 
 const STATUTS = [
   { value: 'a_faire', label: 'À faire' },
@@ -53,6 +55,7 @@ function Section({ title, children }) {
 //   onClose   : fermeture
 //   onChanged : appelé après un changement de statut (la liste se recharge)
 export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChanged }) {
+  const navigate = useNavigate()
   const { data: p, error, reload } = useApi(`/prestations/${id}`, { keepPrevious: true }) // la fiche reste affichée le temps que la suivante arrive
   const stale = !!p && p.id !== id // fiche précédente encore affichée : on n'agit pas dessus
   const closeRef = useRef(null)
@@ -65,6 +68,10 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
   const [payBusy, setPayBusy] = useState(false)
   const [payError, setPayError] = useState('')
   const [payDetail, setPayDetail] = useState(false) // liste des versements déployée
+  const [addingService, setAddingService] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
 
   // Flèche gauche / droite : prestation précédente / suivante de la liste (on s'arrête aux extrémités)
   const index = ids.indexOf(id)
@@ -149,6 +156,20 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
 
   const total = p?.lignes.reduce((n, l) => n + l.total, 0) ?? 0
   const locked = p?.statut === 'livre' // une prestation livrée ne change plus de statut
+  const canDelete = p && !stale && !locked && ['non_facture', 'impayee'].includes(p.paiement)
+
+  const deletePrestation = async () => {
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await api(`/prestations/${id}`, { method: 'DELETE' })
+      onChanged()
+      onClose()
+    } catch (err) {
+      setDeleteError(err.message)
+      setDeleteBusy(false)
+    }
+  }
 
   return createPortal(
     <div
@@ -247,6 +268,41 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
               />
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              {!locked && !stale && (
+                <button type="button" onClick={() => setAddingService((open) => !open)} className="t pr-pay-btn rounded-full bg-gaia-700 text-white">
+                  {addingService ? 'Fermer l’ajout' : '+ Ajouter un service'}
+                </button>
+              )}
+              <button type="button" disabled={stale} onClick={() => navigate(`/prestations/${id}/proforma`)} className="t pr-pay-btn flex items-center gap-2 rounded-full bg-surface text-gaia-700 disabled:opacity-60">
+                <Printer size={16} /> Proforma 80 mm
+              </button>
+              {canDelete && !confirmDelete && (
+                <button type="button" onClick={() => setConfirmDelete(true)} className="t pr-pay-btn ml-auto flex items-center gap-2 text-danger">
+                  <Trash2 size={16} /> Supprimer
+                </button>
+              )}
+            </div>
+            {addingService && !locked && !stale && (
+              <ServiceAdditionForm
+                prestationId={id}
+                onCancel={() => setAddingService(false)}
+                onAdded={() => { setAddingService(false); reload(); onChanged() }}
+              />
+            )}
+            {confirmDelete && canDelete && (
+              <div role="alertdialog" aria-label="Confirmer la suppression de la prestation" className="pr-sheet-confirm flex flex-wrap items-center justify-between gap-4">
+                <p className="t pr-sheet-confirm-text">Supprimer définitivement cette prestation non livrée et non payée ?</p>
+                <div className="flex items-center gap-3">
+                  <button type="button" onClick={() => setConfirmDelete(false)} className="t pr-sheet-confirm-btn text-gaia-700/70">Annuler</button>
+                  <button type="button" onClick={deletePrestation} disabled={deleteBusy} className="t pr-sheet-confirm-btn rounded-full bg-danger px-5 py-1 text-white disabled:opacity-60">
+                    {deleteBusy ? 'Suppression…' : 'Confirmer'}
+                  </button>
+                </div>
+                {deleteError && <p role="alert" className="t pr-sheet-error w-full">{deleteError}</p>}
+              </div>
+            )}
+
             {/* Encaisser : le client paie au comptoir, acompte ou solde ; la somme crédite le compte choisi */}
             <Section title="Paiement">
               <div className="pr-pay flex items-center justify-between gap-4">
@@ -332,7 +388,9 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
                         <div className="min-w-0">
                           <p className="t pr-sheet-line-name">{l.libelle}</p>
                           <p className="t pr-sheet-line-sub text-gaia-700/70">
-                            {fmtMoney(l.quantite)} × {fmtMoney(l.prix)} xaf
+                            {String(l.libelle || '').startsWith('Autres - ') && Number(l.quantite) === 1
+                              ? 'Prix forfaitaire'
+                              : `${fmtMoney(l.quantite)} × ${fmtMoney(l.prix)} xaf`}
                           </p>
                         </div>
                         <span className="t pr-sheet-line-total">{fmtMoney(l.total)} xaf</span>

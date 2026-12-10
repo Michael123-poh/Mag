@@ -2,6 +2,7 @@ import './rapport.css'
 import { useEffect, useRef, useState } from 'react'
 import { Printer } from 'lucide-react'
 import { api } from '../api/client.js'
+import { useAuth } from '../auth/useAuth.js'
 import { useApi } from '../hooks/useApi.js'
 import { fmtMoney } from '../lib/format.js'
 import PageStatus from '../components/ui/PageStatus.jsx'
@@ -72,9 +73,20 @@ const TONERS = [
 
 export default function Rapport() {
   const { data, error, reload } = useApi('/rapports/machines', { keepPrevious: true })
+  const { user } = useAuth()
+  const [mois, setMois] = useState(() => {
+    const date = new Date()
+    date.setDate(1)
+    date.setMonth(date.getMonth() - 1)
+    return date.toISOString().slice(0, 7)
+  })
+  const { data: clotures, error: cloturesError, reload: reloadClotures } = useApi(`/rapports/machines/clotures?mois=${mois}`, { keepPrevious: true })
   const [selectedId, setSelectedId] = useState(null) // machine dont les informations sont affichées
   const [busy, setBusy] = useState(false) // « Relever maintenant » en cours
   const [actionError, setActionError] = useState('')
+  const [clotureBusy, setClotureBusy] = useState(false)
+  const [clotureError, setClotureError] = useState('')
+  const [confirmerCloture, setConfirmerCloture] = useState(false)
   const [totalMachine, setTotalMachine] = useState(false) // true : compteurs depuis la mise en service de la machine (sans la remise à zéro)
   const [confirmZero, setConfirmZero] = useState(false) // « Remettre à zéro » : attend la confirmation
 
@@ -84,6 +96,7 @@ export default function Rapport() {
     reloadRef.current = reload
   })
   const intervalle = data?.intervalle ?? 20
+  const peutAdministrer = user?.privileges?.includes('administrer')
   useEffect(() => {
     const timer = setInterval(() => reloadRef.current(), intervalle * 1000)
     return () => clearInterval(timer)
@@ -123,12 +136,82 @@ export default function Rapport() {
     }
   }
 
+  const cloturerMois = async () => {
+    setClotureBusy(true)
+    setClotureError('')
+    try {
+      await api('/rapports/machines/clotures', { method: 'POST', body: { mois } })
+      setConfirmerCloture(false)
+      reloadClotures()
+    } catch (err) {
+      setClotureError(err.message)
+    } finally {
+      setClotureBusy(false)
+    }
+  }
+
   return (
     <PageShell>
       <header>
         <h2 className="t rp-title">Rapport</h2>
         <p className="t rp-subtitle">Contrôle des machines</p>
       </header>
+
+      <section aria-label="Clôture mensuelle des compteurs" className="rp-card mt-6 rounded-3xl bg-white">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h3 className="t rp-card-title">Clôture mensuelle des compteurs</h3>
+            <p className="t rp-note mt-2">Archive les relevés machine du mois et calcule les volumes depuis le dernier relevé précédent.</p>
+          </div>
+          <label className="flex flex-col gap-1">
+            <span className="t rp-note">Mois</span>
+            <input type="month" value={mois} onChange={(event) => { setMois(event.target.value); setConfirmerCloture(false) }} className="rounded-xl bg-surface px-3 py-2 text-gaia-900" />
+          </label>
+          {peutAdministrer && clotures?.canClose && clotures.clotures.length === 0 && !confirmerCloture && (
+            <button type="button" onClick={() => setConfirmerCloture(true)} className="t rp-now rounded-full bg-gaia-700 text-white">
+              Clôturer le mois
+            </button>
+          )}
+        </div>
+
+        {confirmerCloture && (
+          <div role="alertdialog" aria-label="Confirmer la clôture mensuelle" className="rp-confirm mt-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="t rp-confirm-text">Cette clôture sera conservée comme archive mensuelle. Confirmer pour {mois} ?</p>
+            <div className="flex items-center gap-3">
+              <button type="button" onClick={() => setConfirmerCloture(false)} className="t rp-confirm-btn text-gaia-700">Annuler</button>
+              <button type="button" onClick={cloturerMois} disabled={clotureBusy} className="t rp-confirm-btn rounded-full bg-gaia-700 text-white disabled:opacity-60">
+                {clotureBusy ? 'Enregistrement…' : 'Confirmer'}
+              </button>
+            </div>
+          </div>
+        )}
+        {(clotureError || cloturesError) && <p role="alert" className="t rp-note mt-3 text-danger">{clotureError || cloturesError.message}</p>}
+        {!clotures && !cloturesError && <p className="t rp-note mt-3">Chargement de la clôture…</p>}
+        {clotures?.clotures.length === 0 && <p className="t rp-note mt-3">{clotures.canClose ? 'Aucune clôture enregistrée pour ce mois.' : 'La clôture sera disponible à la fin du mois.'}</p>}
+        {!!clotures?.clotures.length && (
+          <div className="mt-5 grid gap-4 xl:grid-cols-2">
+            {clotures.clotures.map((cloture) => (
+              <article key={cloture.id} className="rounded-2xl bg-surface p-4">
+                <h4 className="t rp-value">{cloture.machine}</h4>
+                <p className="t rp-note mt-1">Dernier relevé : {jour(cloture.releveFin)} · {cloture.automatique ? 'Clôture automatique' : `Clôturé par ${cloture.par ?? '—'}`}</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {Object.entries(cloture.fin).sort(([a], [b]) => a.localeCompare(b)).map(([code, value]) => {
+                    const difference = cloture.differences[code]
+                    return (
+                      <div key={code} className="flex items-baseline justify-between gap-3 rounded-xl bg-white px-3 py-2">
+                        <span className="t rp-note">{code}</span>
+                        <span className="t rp-value text-right">
+                          {difference === undefined ? `${num(value)}${code.startsWith('Toner.') ? ' %' : ''}` : difference === null ? '—' : num(difference)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Les machines : 4 par rangée au maximum, le nom sous chaque image */}
       <ul className="rp-machines grid">

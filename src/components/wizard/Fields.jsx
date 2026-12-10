@@ -47,7 +47,7 @@ export function NumberInput({ value, onChange, invalid, suffix, maxLength = 9, .
   )
 }
 
-export function SelectInput({ value, onChange, options, invalid, label }) {
+export function SelectInput({ value, onChange, options, invalid, label, placeholder = '' }) {
   return (
     <div className="relative">
       <select
@@ -57,7 +57,7 @@ export function SelectInput({ value, onChange, options, invalid, label }) {
         data-invalid={invalid}
         className="t nc-input nc-field w-full appearance-none outline-none"
       >
-        <option value="" />
+        <option value="">{placeholder}</option>
         {/* options : textes simples, ou { value, label } quand la valeur envoyée diffère du texte affiché */}
         {options.map((o) => {
           const value = typeof o === 'string' ? o : o.value

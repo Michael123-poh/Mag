@@ -120,8 +120,8 @@ export default function FactureA4({ data }) {
                     <td className="t fd-td">
                       <span className="fd-line-num">2.{i + 1}.{j + 1}</span> {d.libelle}
                     </td>
-                    {g.type === 'prestation' && <td className="t fd-td fd-num">{fmtMoney(d.quantite)}</td>}
-                    {g.type === 'prestation' && <td className="t fd-td fd-num">{fmtMoney(d.prixUnitaire)}</td>}
+                    {g.type === 'prestation' && <td className="t fd-td fd-num">{String(d.libelle || '').startsWith('Autres - ') && Number(d.quantite) === 1 ? '—' : fmtMoney(d.quantite)}</td>}
+                    {g.type === 'prestation' && <td className="t fd-td fd-num">{String(d.libelle || '').startsWith('Autres - ') && Number(d.quantite) === 1 ? '—' : fmtMoney(d.prixUnitaire)}</td>}
                     <td className="t fd-td fd-num">{fmtMoney(d.total)}</td>
                   </tr>
                 ))}

@@ -91,7 +91,7 @@ CREATE TABLE representants (
 -- ----------------------------------------------------------------------------
 CREATE TABLE types_prestation (
   id      INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  libelle VARCHAR(60) NOT NULL UNIQUE            -- Impression, Photocopie, Saisie, Mise en page, Conception Graphique
+  libelle VARCHAR(60) NOT NULL UNIQUE            -- Impression, Photocopie, Saisie, Mise en page, Conception Graphique, Autres
 );
 
 CREATE TABLE prestations (
@@ -141,6 +141,8 @@ CREATE TABLE prestation_lignes (
   prestation_id INT UNSIGNED NOT NULL,
   service_key   VARCHAR(40)  NULL,                 -- service auquel appartient la ligne du bon
   tarif_id      INT UNSIGNED NULL,
+  stock_id      INT UNSIGNED NULL,                 -- consommable déduit au premier encaissement
+  stock_debite  TINYINT(1) NOT NULL DEFAULT 1,     -- les anciennes lignes ne sont pas débitées rétroactivement
   libelle       VARCHAR(255) NOT NULL,
   couleur       VARCHAR(20)  NULL,                 -- photocopie : N/B ou Quadri
   format_page   VARCHAR(40)  NULL,                 -- photocopie : A4, A3
@@ -427,6 +429,7 @@ CREATE TABLE approvisionnements (                 -- achats / livraisons de cons
   stock_id       INT UNSIGNED NOT NULL,
   fournisseur_id INT UNSIGNED NOT NULL,
   quantite       INT UNSIGNED NOT NULL,
+  conditionnement INT UNSIGNED NOT NULL,          -- nombre d'unités de base par unité affichée à la commande
   prix_unitaire  DECIMAL(14,0) NOT NULL,
   date_livraison DATE NOT NULL,
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -454,6 +457,24 @@ CREATE TABLE releve_valeurs (
   valeur    DECIMAL(20,2) NOT NULL,
   PRIMARY KEY (releve_id, code),
   FOREIGN KEY (releve_id) REFERENCES releves_machine(id) ON DELETE CASCADE
+);
+
+-- Clôture mensuelle des compteurs : conserve les valeurs de début et de fin de période.
+CREATE TABLE clotures_compteurs_mensuelles (
+  id                 BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  machine_id         INT UNSIGNED NOT NULL,
+  mois               DATE NOT NULL,                -- premier jour du mois clôturé
+  releve_debut_id    INT UNSIGNED NULL,
+  releve_fin_id      INT UNSIGNED NOT NULL,
+  valeurs_debut      JSON NULL,
+  valeurs_fin        JSON NOT NULL,
+  created_by         INT UNSIGNED NULL,
+  created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_cloture_machine_mois (machine_id, mois),
+  FOREIGN KEY (machine_id)      REFERENCES machines(id) ON DELETE CASCADE,
+  FOREIGN KEY (releve_debut_id) REFERENCES releves_machine(id),
+  FOREIGN KEY (releve_fin_id)   REFERENCES releves_machine(id),
+  FOREIGN KEY (created_by)      REFERENCES employes(id)
 );
 
 -- Consommation d'une prestation = écart entre le relevé pris au début et celui pris à la fin.
@@ -484,6 +505,9 @@ CREATE TABLE mouvements_stock (
   FOREIGN KEY (employe_id)           REFERENCES employes(id),
   CHECK (delta <> 0)
 );
+
+ALTER TABLE prestation_lignes
+  ADD CONSTRAINT fk_prestation_lignes_stock FOREIGN KEY (stock_id) REFERENCES stocks(id) ON DELETE SET NULL;
 
 -- ----------------------------------------------------------------------------
 -- 6. FACTURES
@@ -682,10 +706,10 @@ INSERT INTO types_transaction (code, libelle, sens) VALUES
   ('autre',            'Autre dépense',            'decaissement');
 
 INSERT INTO types_client (libelle)     VALUES ('Entreprise'), ('Personne');
-INSERT INTO types_prestation (libelle) VALUES ('Impression'), ('Photocopie'), ('Saisie'), ('Mise en page'), ('Conception Graphique');
+INSERT INTO types_prestation (libelle) VALUES ('Impression'), ('Photocopie'), ('Saisie'), ('Mise en page'), ('Conception Graphique'), ('Autres');
 INSERT INTO types_projet (libelle)     VALUES ('Branding'), ('Logo'), ('Packaging');
 
-INSERT INTO parametres (cle, valeur) VALUES ('taux_epargne', '30'), ('objectif_mensuel', '1200000'), ('machines_intervalle_secondes', '20'), ('machines_releve_minutes', '5');
+INSERT INTO parametres (cle, valeur) VALUES ('taux_epargne', '30'), ('objectif_mensuel', '1200000'), ('machines_intervalle_secondes', '20'), ('machines_releve_minutes', '5'), ('machines_cloture_jour', '1');
 
 INSERT INTO privileges (code, libelle) VALUES
   ('gerer_clients',     'Gérer les clients'),

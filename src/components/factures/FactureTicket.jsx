@@ -74,7 +74,7 @@ function groupOperations(groups) {
   return [...byOperation.values()]
 }
 
-export default function FactureTicket({ data }) {
+export default function FactureTicket({ data, proforma = false }) {
   const { facture: f, client: c, groupes, entreprise: e } = data
   const [heightMm, setHeightMm] = useState(180)
   const measure = (element) => {
@@ -153,7 +153,9 @@ export default function FactureTicket({ data }) {
                             </div>
                           )}
                           {!sousOperations && detail.caracteristiques && <p className="t tk-small tk-operation-specs">{upper(detail.caracteristiques)}</p>}
-                          <p className="t tk-small tk-operation-calculation">{fmtMoney(detail.quantite)}U X {fmtMoney(detail.prixUnitaire)}XAF</p>
+                          {!(String(detail.libelle || '').startsWith('Autres - ') && Number(detail.quantite) === 1) && (
+                            <p className="t tk-small tk-operation-calculation">{fmtMoney(detail.quantite)}U X {fmtMoney(detail.prixUnitaire)}XAF</p>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -188,8 +190,9 @@ export default function FactureTicket({ data }) {
       <hr className="tk-rule tk-rule-words" />
 
       <section className="tk-words">
-        <p className="t tk-words-title">ARRÊTER VOTRE PRÉSENTE FACTURE À LA SOMME DE:</p>
+        <p className="t tk-words-title">{proforma ? 'MONTANT ESTIMATIF DE LA PROFORMA :' : 'ARRÊTER VOTRE PRÉSENTE FACTURE À LA SOMME DE:'}</p>
         <p className="t tk-words-text">{upper(nombreEnLettres(f.total))} FRANCS CFA.</p>
+        {proforma && <p className="t tk-small">DOCUMENT PROFORMA — NE CONSTITUE PAS UNE FACTURE OFFICIELLE.</p>}
       </section>
 
       <hr className="tk-rule tk-rule-words" />

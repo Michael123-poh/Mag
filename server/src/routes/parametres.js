@@ -46,6 +46,7 @@ router.patch(
 const Lecture = z.object({
   intervalle: z.number().int().min(LIMITES.intervalle[0]).max(LIMITES.intervalle[1]),
   releveMinutes: z.number().int().min(LIMITES.releve[0]).max(LIMITES.releve[1]),
+  jourCloture: z.number().int().min(LIMITES.jourCloture[0]).max(LIMITES.jourCloture[1]).optional(),
 })
 router.patch(
   '/lecture',
@@ -53,10 +54,11 @@ router.patch(
     const p = Lecture.safeParse(req.body)
     if (!p.success) {
       res.status(400)
-      return { error: `Intervalle : ${LIMITES.intervalle[0]} à ${LIMITES.intervalle[1]} secondes · relevés : ${LIMITES.releve[0]} à ${LIMITES.releve[1]} minutes` }
+      return { error: `Intervalle : ${LIMITES.intervalle[0]} à ${LIMITES.intervalle[1]} secondes · relevés : ${LIMITES.releve[0]} à ${LIMITES.releve[1]} minutes · jour de clôture : ${LIMITES.jourCloture[0]} à ${LIMITES.jourCloture[1]}` }
     }
     await setParam('machines_intervalle_secondes', p.data.intervalle)
     await setParam('machines_releve_minutes', p.data.releveMinutes)
+    if (p.data.jourCloture !== undefined) await setParam('machines_cloture_jour', p.data.jourCloture)
     return { ok: true } // la lecture en cours s'adapte au prochain tour
   }),
 )
@@ -240,8 +242,13 @@ router.get(
     } catch (err) {
       if (err?.code !== 'ER_NO_SUCH_TABLE') throw err // migration_remise_zero.sql pas encore exécutée : pas d'historique
     }
+    const stocks = await query('SELECT id, nom, unite_base AS unite FROM stocks ORDER BY nom')
+    const stockDefautsRows = await query("SELECT cle, valeur FROM parametres WHERE cle IN ('stock_defaut_a4', 'stock_defaut_sra3')")
+    const stockDefauts = Object.fromEntries(stockDefautsRows.map((r) => [r.cle, Number(r.valeur) || null]))
     return {
       machines: machines.map((m) => ({ ...m, actif: !!m.actif, enLigne: m.protocole === 'snmp' ? (etatMachine(m.id)?.enLigne ?? null) : null })),
+      stocks,
+      stockDefauts,
       remises: remises.map((r) => {
         const valeurs = typeof r.valeurs === 'string' ? JSON.parse(r.valeurs) : r.valeurs
         return { id: r.id, machine: r.machine, le: r.le, par: r.par, total: valeurs?.TotalImpressions ?? null }
@@ -249,6 +256,27 @@ router.get(
     }
   }),
 )
+
+const StockDefauts = z.object({
+  a4: z.number().int().positive().nullable(),
+  sra3: z.number().int().positive().nullable(),
+})
+
+router.patch('/stock-defauts', async (req, res, next) => {
+  const parsed = StockDefauts.safeParse(req.body)
+  if (!parsed.success) return erreur(res, 400, 'Choisissez des consommables de stock valides')
+  try {
+    const { a4, sra3 } = parsed.data
+    for (const id of [a4, sra3].filter(Boolean)) {
+      if (!(await queryOne('SELECT id FROM stocks WHERE id = ?', [id]))) return erreur(res, 400, 'Un consommable choisi est introuvable')
+    }
+    await setParam('stock_defaut_a4', a4 ?? '')
+    await setParam('stock_defaut_sra3', sra3 ?? '')
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
 
 // « Tester la connexion » : lit le nom et le numéro de série de la machine (lecture seule) pour préremplir le formulaire
 router.post(

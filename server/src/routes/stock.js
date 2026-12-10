@@ -28,6 +28,12 @@ const NewProduct = z.object({
   mode_decompte: z.enum(['machine', 'commande']),
 })
 
+const ProductSettings = z.object({
+  conditionnement: z.number().int().min(1).max(1_000_000),
+  seuil_alerte: z.number().int().min(0).max(1_000_000_000),
+  mode_decompte: z.enum(['machine', 'commande']),
+})
+
 // Début de la fenêtre « dernière livraison »
 function dateFrom(code, t) {
   if (code === 'semaine') return addDays(t, -7)
@@ -43,13 +49,15 @@ router.get(
     const solde = PALIERS.includes(one(req.query.solde)) ? Number(req.query.solde) * 1000 : null
 
     const stocks = await query(
-      `SELECT s.id AS id, s.code AS code, s.nom AS nom, s.unite AS unite, s.seuil_alerte AS seuil,
+      `SELECT s.id AS id, s.code AS code, s.nom AS nom, s.unite AS unite, s.unite_base AS uniteBase,
+              s.seuil_alerte AS seuilBase, s.mode_decompte AS modeDecompte,
               s.conditionnement AS conditionnement, s.quantite_affichee AS qte, f.nom AS fournisseur
          FROM v_stocks s LEFT JOIN fournisseurs f ON f.id = s.fournisseur_id
         ORDER BY s.code`,
     )
     const appros = await query(
-      `SELECT a.id AS id, a.stock_id AS stockId, a.quantite AS quantite, a.prix_unitaire AS prix,
+      `SELECT a.id AS id, a.stock_id AS stockId, a.quantite AS quantite, a.conditionnement AS conditionnement,
+              a.prix_unitaire AS prix,
               a.date_livraison AS date,
               COALESCE((SELECT SUM(tr.montant) FROM transactions tr WHERE tr.approvisionnement_id = a.id), 0) AS paye,
               COALESCE((SELECT SUM(m.delta) FROM mouvements_stock m WHERE m.approvisionnement_id = a.id), 0) AS recueBase
@@ -69,7 +77,8 @@ router.get(
         // Réception de la dernière livraison (indépendante du paiement) : reçu · en partie · non reçu.
         // Les mouvements sont comptés en unité de base ; la commande est en unité affichée (× conditionnement).
         const recueBase = last ? Number(last.recueBase) : 0
-        const commandeBase = last ? last.quantite * s.conditionnement : 0
+        const conditionnement = last?.conditionnement ?? s.conditionnement
+        const commandeBase = last ? last.quantite * conditionnement : 0
         const reception = last ? receptionOf(recueBase, commandeBase) : 'recu'
         const recue = last ? round2(recueBase / s.conditionnement) : 0
         const reglement = !last || paye ? { type: 'Solde', montant: 0 } : last.paye > 0 ? { type: 'Acompte', montant: last.paye } : { type: 'Solde', montant: total }
@@ -88,8 +97,12 @@ router.get(
           nom: s.nom,
           fournisseur: s.fournisseur ?? '—',
           unite: s.unite,
+          uniteBase: s.uniteBase,
+          conditionnement: Number(s.conditionnement),
+          seuilBase: Number(s.seuilBase),
+          modeDecompte: s.modeDecompte,
           qte: round2(s.qte),
-          seuil: round2(s.seuil / s.conditionnement),
+          seuil: round2(s.seuilBase / s.conditionnement),
           prix: last?.prix ?? null,
           livraison: last?.date ?? null,
           paye,
@@ -149,7 +162,8 @@ router.get('/:id/commandes', async (req, res, next) => {
     if (!produit) return res.status(404).json({ error: 'Produit introuvable' })
 
     const commandes = await query(
-      `SELECT a.id AS id, a.quantite AS quantite, a.prix_unitaire AS prix, a.date_livraison AS date, f.nom AS fournisseur
+      `SELECT a.id AS id, a.quantite AS quantite, a.conditionnement AS conditionnement,
+              a.prix_unitaire AS prix, a.date_livraison AS date, f.nom AS fournisseur
          FROM approvisionnements a JOIN fournisseurs f ON f.id = a.fournisseur_id
         WHERE a.stock_id = ? ORDER BY a.date_livraison DESC, a.id DESC LIMIT 20`,
       [stockId],
@@ -186,13 +200,13 @@ router.get('/:id/commandes', async (req, res, next) => {
           date: c.date,
           fournisseur: c.fournisseur,
           quantite: c.quantite,
-          recue: round2(recueBase / produit.conditionnement),
+          recue: round2(recueBase / c.conditionnement),
           prix: c.prix,
           total,
           paye,
-          reception: receptionOf(recueBase, c.quantite * produit.conditionnement),
+          reception: receptionOf(recueBase, c.quantite * c.conditionnement),
           paiement: paiementOf(paye, total),
-          arrivees: mes.map((x) => ({ id: x.id, date: x.date, qte: round2(x.delta / produit.conditionnement), par: x.par })),
+          arrivees: mes.map((x) => ({ id: x.id, date: x.date, qte: round2(x.delta / c.conditionnement), par: x.par })),
           versements: mesVersements.map((x) => ({ id: x.id, date: x.date, montant: x.montant, compte: x.compte, par: x.par, libelle: x.libelle })),
         }
       }),
@@ -212,7 +226,7 @@ async function onOrder(req, res, next, apply) {
     await conn.beginTransaction()
     const [[order]] = await conn.execute(
       `SELECT a.id AS id, a.stock_id AS stockId, a.quantite AS quantite, a.prix_unitaire AS prix, s.nom AS nom, s.code AS code,
-              s.conditionnement AS cond, f.nom AS fournisseur
+              a.conditionnement AS cond, f.nom AS fournisseur
          FROM approvisionnements a JOIN stocks s ON s.id = a.stock_id JOIN fournisseurs f ON f.id = a.fournisseur_id
         WHERE a.id = ? FOR UPDATE`,
       [id],
@@ -308,6 +322,30 @@ router.post('/produits', async (req, res, next) => {
   }
 })
 
+router.patch('/produits/:id', async (req, res, next) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Identifiant invalide' })
+
+  const parsed = ProductSettings.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: 'Paramètres de stock invalides : vérifiez les champs' })
+
+  try {
+    const v = parsed.data
+    const [result] = await pool.execute(
+      `UPDATE stocks
+          SET conditionnement = ?, seuil_alerte = ?, mode_decompte = ?
+        WHERE id = ?`,
+      [v.conditionnement, v.seuil_alerte, v.mode_decompte, id],
+    )
+    if (result.affectedRows === 0 && !(await queryOne('SELECT id FROM stocks WHERE id = ?', [id]))) {
+      return res.status(404).json({ error: 'Produit introuvable' })
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
 // Deux statuts qui ne dépendent pas l'un de l'autre :
 //   paiement  (argent)       : paye | non_paye          -> « payé » enregistre un décaissement dans la caisse
 //   réception (marchandise)  : recu | partiel | non_recu -> seule la quantité reçue entre dans le stock
@@ -373,8 +411,8 @@ router.post('/', async (req, res, next) => {
     try {
       await conn.beginTransaction()
       const [ins] = await conn.execute(
-        'INSERT INTO approvisionnements (stock_id, fournisseur_id, quantite, prix_unitaire, date_livraison) VALUES (?, ?, ?, ?, ?)',
-        [v.stock_id, v.fournisseur_id, v.quantite, v.prix_unitaire, v.date],
+        'INSERT INTO approvisionnements (stock_id, fournisseur_id, quantite, conditionnement, prix_unitaire, date_livraison) VALUES (?, ?, ?, ?, ?, ?)',
+        [v.stock_id, v.fournisseur_id, v.quantite, produit.conditionnement, v.prix_unitaire, v.date],
       )
       if (recue > 0) {
         await conn.execute(

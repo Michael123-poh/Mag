@@ -1,5 +1,7 @@
 import { config } from '../config.js'
 import { pool, query, queryOne } from '../db.js'
+import { addMonths, monthEnd, monthStart, today } from '../util.js'
+import { enregistrerClotureMois } from './clotures.js'
 import { reglagesMachines } from './reglages.js'
 import { lireMachine } from './xerox.js'
 
@@ -22,7 +24,9 @@ const etats = new Map() // identifiant de la machine -> état de sa dernière le
 let timer = null
 let actif = false
 let enCours = false
-let reglages = { intervalle: config.machines.pollSeconds, releveMinutes: config.machines.saveEveryMinutes }
+let reglages = { intervalle: config.machines.pollSeconds, releveMinutes: config.machines.saveEveryMinutes, jourCloture: 1 }
+let derniereTentativeCloture = { mois: '', a: 0 }
+const cloturesTraitees = new Set()
 
 // Ce qui est enregistré dans un relevé : le total (code déjà utilisé) + chaque compteur Xerox + le niveau des toners
 function valeursDuReleve(lecture) {
@@ -130,6 +134,32 @@ const machinesLues = () =>
     config.machines.readerOnly ? [config.machines.readerMachineId] : [],
   )
 
+async function clotureAutomatiqueSiEcheance() {
+  const date = today()
+  const jourDuMois = Number(date.slice(8, 10))
+  const jourProgramme = Math.min(reglages.jourCloture, Number(monthEnd(date).slice(8, 10)))
+  if (jourDuMois < jourProgramme) return
+
+  const mois = monthStart(addMonths(date, -1))
+  if (cloturesTraitees.has(mois)) return
+  const now = Date.now()
+  if (derniereTentativeCloture.mois === mois && now - derniereTentativeCloture.a < 60_000) return
+  derniereTentativeCloture = { mois, a: now }
+
+  try {
+    const machineId = config.machines.readerOnly ? config.machines.readerMachineId : null
+    const result = await enregistrerClotureMois(mois, null, machineId)
+    if (result.ok || (result.status === 409 && result.error === 'Cette clôture mensuelle a déjà été enregistrée')) {
+      cloturesTraitees.add(mois)
+      if (result.ok) console.log(`[machines] clôture mensuelle automatique enregistrée (${mois})`)
+    } else {
+      console.error(`[machines] clôture automatique ${mois} impossible : ${result.error}`)
+    }
+  } catch (err) {
+    console.error(`[machines] clôture automatique ${mois} impossible :`, err.message)
+  }
+}
+
 // Un tour de lecture, puis le suivant après l'intervalle réglé dans Paramètre (relu à chaque tour : un changement s'applique tout de suite)
 async function cycle() {
   if (!actif) return
@@ -137,7 +167,9 @@ async function cycle() {
     enCours = true // la lecture précédente n'est pas finie : on ne les empile pas
     try {
       reglages = await reglagesMachines()
-      await Promise.allSettled((await machinesLues()).map((m) => lire(m)))
+      const machines = await machinesLues()
+      await Promise.allSettled(machines.map((m) => lire(m)))
+      if (machines.length) await clotureAutomatiqueSiEcheance()
     } catch (err) {
       console.error('[machines] cycle de lecture :', err.message)
     } finally {
@@ -150,7 +182,7 @@ async function cycle() {
 export function demarrerLecture() {
   if (actif) return
   actif = true
-  console.log('[machines] lecture SNMP en continu (intervalle et fréquence des relevés : page Paramètre)')
+  console.log('[machines] lecture SNMP en continu (lecture, relevés et clôture mensuelle : page Paramètre)')
   cycle()
 }
 

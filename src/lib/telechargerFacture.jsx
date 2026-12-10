@@ -5,8 +5,9 @@ import FactureTicket from '../components/factures/FactureTicket.jsx'
 
 // Télécharge une facture en PDF : le document (feuille A4 ou ticket 80 mm) est dessiné hors de l'écran, photographié, puis placé dans un PDF.
 // Le PDF est donc identique à ce qu'on voit à l'écran. Les bibliothèques (html-to-image, jsPDF) ne sont chargées qu'au premier téléchargement.
-//   data   : la réponse de GET /api/factures/:id
+//   data   : la réponse de GET /api/factures/:id ou /api/prestations/:id/proforma
 //   format : 'a4' (une ou plusieurs pages A4) ou 'ticket' (une page de 80 mm de large, de la hauteur du ticket)
+//   options.proforma : affiche explicitement PROFORMA sur le ticket sans créer de facture officielle
 // Retourne le nom du fichier : « FA-2026-0153.pdf » (A4) ou « FA-2026-0153-ticket.pdf ».
 
 // Polices : html-to-image ne peut pas lire la feuille de style de Google Fonts (autre site). On la récupère nous-mêmes et on place
@@ -52,7 +53,7 @@ const PX_PER_MM = 96 / 25.4
 const A4 = { w: 210, h: 297 }
 const TICKET_PAGE_W = 80 // largeur du rouleau (le ticket, large de 72 mm, est centré dessus)
 
-export async function telechargerFacture(data, format) {
+export async function telechargerFacture(data, format, { proforma = false } = {}) {
   const ticket = format === 'ticket'
   const host = document.createElement('div')
   host.setAttribute('aria-hidden', 'true')
@@ -64,7 +65,7 @@ export async function telechargerFacture(data, format) {
     flushSync(() =>
       root.render(
         <div className="fd-page" style={{ padding: 0, minHeight: 0, background: '#fff' }}>
-          {ticket ? <FactureTicket data={data} /> : <FactureA4 data={data} />}
+          {ticket ? <FactureTicket data={data} proforma={proforma} /> : <FactureA4 data={data} />}
         </div>,
       ),
     )

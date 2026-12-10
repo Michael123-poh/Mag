@@ -8,7 +8,7 @@ import { useWizard } from '../hooks/useWizard.js'
 import { fmtMoney } from '../lib/format.js'
 import PageStatus from '../components/ui/PageStatus.jsx'
 import DoneScreen from '../components/wizard/DoneScreen.jsx'
-import { ChipGroup, Field, NumberInput, TextArea, TextInput } from '../components/wizard/Fields.jsx'
+import { ChipGroup, Field, NumberInput, SelectInput, TextArea, TextInput } from '../components/wizard/Fields.jsx'
 import WizardStepper from '../components/wizard/WizardStepper.jsx'
 import ClientPicker from '../components/prestations/ClientPicker.jsx'
 import LineBuilder from '../components/prestations/LineBuilder.jsx'
@@ -35,6 +35,7 @@ export default function PrestationNouveau() {
   const [sending, setSending] = useState(false)
   const [serverError, setServerError] = useState('')
   const [done, setDone] = useState('')
+  const [prixPageFocus, setPrixPageFocus] = useState(false)
 
   if (!options || optionsError) return <PageStatus loading={!optionsError} error={optionsError} onRetry={reload} />
 
@@ -55,7 +56,24 @@ export default function PrestationNouveau() {
       shakeInvalid()
       return
     }
-    setV((prev) => ({ ...prev, services: [...prev.services, serviceBody(prev)], service: '', pages: '', couleur: '', format: 'A4', tirage: '', prixPage: '', prixTotal: '', lignes: [] }))
+    setV((prev) => ({
+      ...prev,
+      services: [...prev.services, serviceBody(prev, options.photocopie.prix)],
+      service: '',
+      pages: '',
+      couleur: '',
+      format: 'A4',
+      tirage: '',
+      prixPage: '',
+      stockId: '',
+      prixTotal: '',
+      autreSousCategorie: '',
+      autreModeTarif: 'forfait',
+      autreQuantite: '',
+      autrePrix: '',
+      lignes: [],
+    }))
+    setPrixPageFocus(false)
     setTried(false)
     go(1)
   }
@@ -77,7 +95,7 @@ export default function PrestationNouveau() {
     setSending(true)
     setServerError('')
     try {
-      const res = await api('/prestations', { method: 'POST', body: toBody(v) })
+      const res = await api('/prestations', { method: 'POST', body: toBody(v, options.photocopie.prix) })
       setDone(res.reference)
       setView('done')
     } catch (err) {
@@ -125,7 +143,15 @@ export default function PrestationNouveau() {
                   <NumberInput value={v.pages} onChange={set('pages')} invalid={!!errors.pages} maxLength={7} aria-label="Nombre de pages" />
                 </Field>
                 <Field label="Prix de la page">
-                  <div className="t nc-input nc-field nc-static flex items-center">{fmtMoney(photocopie.prix)} xaf</div>
+                  <NumberInput
+                    value={prixPageFocus && !v.prixPage ? '' : v.prixPage || String(photocopie.prix)}
+                    onChange={set('prixPage')}
+                    onFocus={() => setPrixPageFocus(true)}
+                    onBlur={() => setPrixPageFocus(false)}
+                    suffix="xaf"
+                    maxLength={9}
+                    aria-label="Prix de la page photocopiée"
+                  />
                 </Field>
                 <Field label="Couleur" error={errors.couleur} className="nc-full">
                   <ChipGroup
@@ -138,6 +164,15 @@ export default function PrestationNouveau() {
                 </Field>
                 <Field label="Format" error={errors.format}>
                   <ChipGroup label="Format" value={v.format} onChange={set('format')} options={asOptions(photocopie.formats)} invalid={!!errors.format} />
+                </Field>
+                <Field label="Consommable à débiter" className="nc-full">
+                  <SelectInput
+                    value={v.stockId}
+                    onChange={set('stockId')}
+                    options={options.stocks.map((stock) => ({ value: String(stock.id), label: `${stock.nom} · ${stock.unite}` }))}
+                    placeholder={`Par défaut : ${options.stocks.find((stock) => stock.id === Number(v.format === 'A4' ? options.stockDefauts.stock_defaut_a4 : options.stockDefauts.stock_defaut_sra3))?.nom ?? 'non configuré'}`}
+                    label="Consommable à débiter"
+                  />
                 </Field>
                 <Field label="Tirage" error={errors.tirage}>
                   <ChipGroup label="Tirage" value={v.tirage} onChange={set('tirage')} options={asOptions(photocopie.tirages)} invalid={!!errors.tirage} />
@@ -167,8 +202,42 @@ export default function PrestationNouveau() {
               </div>
             )}
 
+            {view === 2 && v.service === 'autre' && (
+              <div className="nc-grid grid">
+                <Field label="Sous-catégorie" error={errors.autreSousCategorie} className="nc-full">
+                  <TextInput value={v.autreSousCategorie} onChange={set('autreSousCategorie')} invalid={!!errors.autreSousCategorie} maxLength={120} aria-label="Sous-catégorie du service Autres" placeholder="Ex. Reliure, plastification…" />
+                </Field>
+                <Field label="Mode de tarification" className="nc-full">
+                  <SelectInput
+                    value={v.autreModeTarif}
+                    onChange={set('autreModeTarif')}
+                    options={[
+                      { value: 'forfait', label: 'Prix total (forfait)' },
+                      { value: 'unitaire', label: 'Quantité × prix unitaire' },
+                    ]}
+                    label="Mode de tarification du service Autres"
+                  />
+                </Field>
+                {v.autreModeTarif === 'unitaire' ? (
+                  <>
+                    <Field label="Quantité" error={errors.autreQuantite}>
+                      <NumberInput value={v.autreQuantite} onChange={set('autreQuantite')} invalid={!!errors.autreQuantite} maxLength={7} aria-label="Quantité du service Autres" />
+                    </Field>
+                    <Field label="Prix unitaire" error={errors.autrePrix}>
+                      <NumberInput value={v.autrePrix} onChange={set('autrePrix')} invalid={!!errors.autrePrix} suffix="xaf" maxLength={10} aria-label="Prix unitaire du service Autres" />
+                    </Field>
+                  </>
+                ) : (
+                  <Field label="Prix total" error={errors.autrePrix} className="nc-full">
+                    <NumberInput value={v.autrePrix} onChange={set('autrePrix')} invalid={!!errors.autrePrix} suffix="xaf" maxLength={10} aria-label="Prix total du service Autres" />
+                  </Field>
+                )}
+                <Total total={total} />
+              </div>
+            )}
+
             {view === 2 && v.service === 'impression' && (
-              <LineBuilder tarifs={options.tarifs} lignes={v.lignes} onChange={set('lignes')} error={errors.lignes} />
+              <LineBuilder tarifs={options.tarifs} lignes={v.lignes} onChange={set('lignes')} error={errors.lignes} stocks={options.stocks} stockDefauts={options.stockDefauts} />
             )}
 
             {view === 2 && v.services.length > 0 && <div className="nc-full">
@@ -189,7 +258,7 @@ export default function PrestationNouveau() {
                       <div className="min-w-0">
                         <p className="t pn-line-name">{l.label}</p>
                         <p className="t pn-line-sub">
-                          {fmtMoney(l.quantite)} × {fmtMoney(l.prix)} xaf
+                          {l.mode === 'forfait' ? 'Forfait' : `${fmtMoney(l.quantite)} × ${fmtMoney(l.prix)} xaf`}
                         </p>
                       </div>
                       <span className="t pn-line-total">{fmtMoney(l.total)} xaf</span>

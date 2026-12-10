@@ -1,10 +1,11 @@
 import { Router } from 'express'
 import { query } from '../db.js'
 import { requirePrivilege } from '../middleware/auth.js'
+import { enregistrerClotureMois } from '../machines/clotures.js'
 import { etatMachine, releverMaintenant } from '../machines/poller.js'
 import { reglagesMachines } from '../machines/reglages.js'
 import { ventiler } from '../machines/ventiler.js'
-import { asyncJson, toId } from '../util.js'
+import { addMonths, asyncJson, monthEnd, monthStart, toId, today } from '../util.js'
 
 const router = Router()
 const MISSING = 'Colonnes manquantes : exécutez database/migration_machines.sql'
@@ -104,6 +105,72 @@ router.get(
       }
       throw err
     }
+  }),
+)
+
+const parseMonth = (value) => (typeof value === 'string' && /^\d{4}-\d{2}$/.test(value) ? `${value}-01` : null)
+const jsonObject = (value) => (typeof value === 'string' ? JSON.parse(value) : value)
+
+router.get(
+  '/machines/clotures',
+  asyncJson(async (req, res) => {
+    const mois = parseMonth(req.query.mois) ?? monthStart(addMonths(today(), -1))
+    const lignes = await query(
+      `SELECT c.id, c.mois, c.valeurs_debut AS debut, c.valeurs_fin AS fin, c.created_by IS NULL AS automatique,
+              rd.releve_le AS releveDebut, rf.releve_le AS releveFin,
+              m.id AS machineId, m.nom AS machine, e.nom AS par
+         FROM clotures_compteurs_mensuelles c
+         JOIN machines m ON m.id = c.machine_id
+         JOIN releves_machine rf ON rf.id = c.releve_fin_id
+         LEFT JOIN releves_machine rd ON rd.id = c.releve_debut_id
+         LEFT JOIN employes e ON e.id = c.created_by
+        WHERE c.mois = ? ORDER BY m.nom`,
+      [mois],
+    )
+    return {
+      mois,
+      canClose: monthEnd(mois) <= today(),
+      clotures: lignes.map((row) => {
+        const debut = jsonObject(row.debut) ?? {}
+        const fin = jsonObject(row.fin) ?? {}
+        const differences = {}
+        for (const [code, valeur] of Object.entries(fin)) {
+          if (code.startsWith('Toner.') || debut[code] === undefined || valeur === null || debut[code] === null) continue
+          const difference = Number(valeur) - Number(debut[code])
+          differences[code] = difference >= 0 ? difference : null
+        }
+        return {
+          id: row.id,
+          machineId: row.machineId,
+          machine: row.machine,
+          par: row.par,
+          automatique: Boolean(row.automatique),
+          releveDebut: row.releveDebut,
+          releveFin: row.releveFin,
+          debut,
+          fin,
+          differences,
+        }
+      }),
+    }
+  }),
+)
+
+router.post(
+  '/machines/clotures',
+  requirePrivilege('administrer'),
+  asyncJson(async (req, res) => {
+    const mois = parseMonth(req.body?.mois)
+    if (!mois || mois > monthStart(today()) || monthEnd(mois) > today()) {
+      res.status(400)
+      return { error: 'Choisissez un mois terminé pour enregistrer sa clôture' }
+    }
+    const result = await enregistrerClotureMois(mois, req.user.id)
+    if (result.error) {
+      res.status(result.status)
+      return { error: result.error }
+    }
+    return result
   }),
 )
 
