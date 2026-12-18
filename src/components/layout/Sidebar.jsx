@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useCan } from '../../auth/useAuth.js'
-import magLogo from '../../assets/Logo_Mag_Principal_Fond_Blanc@4x.webp'
+import magLogo from '../../assets/Logo_Mag_Principal_Fond_Blanc.svg'
 import {
   BarChart3,
   Boxes,

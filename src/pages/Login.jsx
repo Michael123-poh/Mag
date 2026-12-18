@@ -3,7 +3,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import './login.css'
 import { useAuth } from '../auth/useAuth.js'
-import magLogo from '../assets/Logo_Mag_Principal_Fond_Blanc@4x.webp'
+import magLogo from '../assets/Logo_Mag_Principal_Fond_Blanc.svg'
 
 export default function Login() {
   const { user, status, login } = useAuth()
