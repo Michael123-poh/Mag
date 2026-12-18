@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import { useCan } from '../../auth/useAuth.js'
+import magLogo from '../../assets/Logo_Mag_Principal_Fond_Blanc@4x.webp'
 import {
   BarChart3,
   Boxes,
@@ -70,9 +71,7 @@ export default function Sidebar() {
   const footer = footerItems.filter((i) => can(i.privilege))
   return (
     <aside className="flex w-[260px] shrink-0 flex-col overflow-y-auto rounded-[28px] bg-surface px-5 py-6">
-      <h1 className="text-center font-display text-[30px] leading-none tracking-wide text-gaia-900">
-        GAIA
-      </h1>
+      <img src={magLogo} alt="Mag" className="mx-auto h-12 max-w-[190px] object-contain" />
 
       <nav className="mt-6 flex flex-1 flex-col gap-10">
         {visible.map((section) => (

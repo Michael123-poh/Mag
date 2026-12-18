@@ -405,11 +405,11 @@ router.post('/', async (req, res, next) => {
       resume = `${p.pages} pages · ${p.couleur} · ${p.format} · ${p.tirage}`
       quantite = p.pages
     } else if (p.service === 'mise-en-page') {
-      lignes = [{ tarif_id: null, libelle: 'Mise en page', couleur: null, format: null, tirage: null, quantite: p.pages, prix: p.prix_page }]
+      lignes = [{ tarif_id: null, stock_id: null, libelle: 'Mise en page', couleur: null, format: null, tirage: null, quantite: p.pages, prix: p.prix_page }]
       resume = `${p.pages} pages`
       quantite = p.pages
     } else if (p.service === 'conception-graphique') {
-      lignes = [{ tarif_id: null, libelle: 'Conception graphique', couleur: null, format: null, tirage: null, quantite: 1, prix: p.prix_total }]
+      lignes = [{ tarif_id: null, stock_id: null, libelle: 'Conception graphique', couleur: null, format: null, tirage: null, quantite: 1, prix: p.prix_total }]
       resume = 'Conception graphique'
       quantite = 1
     } else if (p.service === 'autre') {
