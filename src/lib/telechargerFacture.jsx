@@ -53,7 +53,7 @@ const PX_PER_MM = 96 / 25.4
 const A4 = { w: 210, h: 297 }
 const TICKET_PAGE_W = 80 // largeur du rouleau (le ticket, large de 72 mm, est centré dessus)
 
-export async function telechargerFacture(data, format, { proforma = false } = {}) {
+async function genererFacturePdf(data, format, { proforma = false } = {}) {
   const ticket = format === 'ticket'
   const host = document.createElement('div')
   host.setAttribute('aria-hidden', 'true')
@@ -70,7 +70,7 @@ export async function telechargerFacture(data, format, { proforma = false } = {}
       ),
     )
     await document.fonts.ready
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))) // la mise en page se stabilise
+    // requestAnimationFrame peut être suspendu si WhatsApp prend le premier plan.
 
     const node = host.querySelector(ticket ? '.tk-ticket' : '.fd-sheet')
     Object.assign(node.style, { zoom: '1', boxShadow: 'none', borderRadius: '0', margin: '0' })
@@ -119,10 +119,76 @@ export async function telechargerFacture(data, format, { proforma = false } = {}
     })
 
     const nom = `${data.facture.numero}${ticket ? '-ticket' : ''}.pdf`
-    pdf.save(nom)
-    return nom
+    return { nom, blob: pdf.output('blob') }
   } finally {
     root.unmount()
     host.remove()
   }
+}
+
+function telechargerBlob(blob, nom) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = nom
+  link.style.display = 'none'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function telechargerFacture(data, format, options = {}) {
+  const { nom, blob } = await genererFacturePdf(data, format, options)
+  telechargerBlob(blob, nom)
+  return nom
+}
+
+function whatsappUrl(data) {
+  const client = data.client
+  const numero = String(client.telephone ?? '').replace(/\D/g, '')
+  const destinataire = numero.length === 9 ? `237${numero}` : numero
+  return `https://wa.me/${destinataire.length >= 8 ? destinataire : ''}`
+}
+
+function supportsFileShare() {
+  if (typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || typeof File === 'undefined') return false
+  try {
+    return navigator.canShare({ files: [new File([''], 'document.pdf', { type: 'application/pdf' })] })
+  } catch {
+    return false
+  }
+}
+
+export async function envoyerFactureWhatsApp(dataSource, format, { proforma = false } = {}) {
+  const partageNatifDisponible = supportsFileShare()
+  let fenetreWhatsApp = null
+
+  if (!partageNatifDisponible) {
+    fenetreWhatsApp = window.open('https://wa.me/', '_blank')
+    if (fenetreWhatsApp) fenetreWhatsApp.opener = null
+  }
+
+  const data = await dataSource
+  const urlWhatsApp = whatsappUrl(data)
+  if (fenetreWhatsApp && !fenetreWhatsApp.closed) fenetreWhatsApp.location.href = urlWhatsApp
+  const { nom, blob } = await genererFacturePdf(data, format, { proforma })
+
+  if (partageNatifDisponible) {
+    try {
+      await navigator.share({
+        files: [new File([blob], nom, { type: 'application/pdf' })],
+        title: proforma ? 'Proforma' : 'Facture',
+        text: `Document ${proforma ? 'proforma' : 'facture'} ${data.facture.numero} pour ${data.client.nom}`,
+      })
+      return { status: 'shared', nom }
+    } catch (err) {
+      if (err?.name === 'AbortError') return { status: 'cancelled', nom }
+    }
+  }
+
+  telechargerBlob(blob, nom)
+  if (!fenetreWhatsApp || fenetreWhatsApp.closed) fenetreWhatsApp = window.open(urlWhatsApp, '_blank')
+  if (fenetreWhatsApp) fenetreWhatsApp.opener = null
+  return { status: 'fallback', nom, url: urlWhatsApp, opened: !!fenetreWhatsApp }
 }

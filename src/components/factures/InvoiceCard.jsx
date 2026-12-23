@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, Ellipsis, FileText, Receipt, Send, Trash2 } from 'lucide-react'
+import { Download, Ellipsis, FileText, MessageCircle, Receipt, Trash2 } from 'lucide-react'
 import { api } from '../../api/client.js'
 import { fmtDate } from '../../lib/format.js'
 import Avatar from '../ui/Avatar.jsx'
-import { telechargerFacture } from '../../lib/telechargerFacture.jsx'
+import { envoyerFactureWhatsApp, telechargerFacture } from '../../lib/telechargerFacture.jsx'
 
 const statuts = {
   payee: { label: 'Payée', classes: 'bg-gaia-200 text-gaia-900' },
@@ -34,7 +34,7 @@ function Amount({ value, className = '' }) {
 
 // download : 'a4' ou 'ticket' = télécharge la facture en PDF dans ce format
 const menu = [
-  { icon: Send, label: 'Envoyer au client' },
+  { icon: MessageCircle, label: 'Envoyer par WhatsApp', share: true },
   { icon: Download, label: 'Télécharger le PDF (A4)', download: 'a4' },
   { icon: Receipt, label: 'Télécharger le ticket 80 mm', download: 'ticket' },
   { icon: Trash2, label: 'Supprimer', danger: true },
@@ -55,6 +55,7 @@ export default function InvoiceCard({ f }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false) // PDF en cours de création
   const [dlError, setDlError] = useState('')
+  const [shareFeedback, setShareFeedback] = useState(null)
 
   // Télécharge la facture en PDF sans quitter la liste
   const download = async (format) => {
@@ -65,6 +66,31 @@ export default function InvoiceCard({ f }) {
       await telechargerFacture(await api(`/factures/${f.id}`), format)
     } catch (err) {
       setDlError(err.message || 'Le PDF n’a pas pu être créé')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sendWhatsApp = async () => {
+    if (busy) return
+    setBusy(true)
+    setDlError('')
+    setShareFeedback(null)
+    try {
+      const result = await envoyerFactureWhatsApp(api(`/factures/${f.id}`), preferredFormat())
+      if (result.status === 'shared') {
+        setShareFeedback({ text: 'PDF partagé via le menu de partage.' })
+      } else if (result.status === 'cancelled') {
+        setShareFeedback({ text: 'Partage annulé.' })
+      } else {
+        setShareFeedback({
+          text: result.opened
+            ? 'PDF téléchargé. Ajoute-le à la conversation WhatsApp avant d’appuyer sur Envoyer.'
+            : 'PDF téléchargé. Ouvre WhatsApp et ajoute-le à la conversation avant d’appuyer sur Envoyer.',
+          url: result.url,
+        })
+      }
+    } catch (err) {
+      setDlError(err.message || 'Le PDF n’a pas pu être préparé pour WhatsApp')
     } finally {
       setBusy(false)
     }
@@ -175,6 +201,7 @@ export default function InvoiceCard({ f }) {
                       onClick={() => {
                         setOpen(false)
                         if (m.download) download(m.download)
+                        else if (m.share) sendWhatsApp()
                       }}
                       className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-surface ${
                         m.danger ? 'text-danger' : 'text-gaia-900'
@@ -193,6 +220,12 @@ export default function InvoiceCard({ f }) {
       {dlError && (
         <p role="alert" className="t fa-number mt-2 text-danger">
           {dlError}
+        </p>
+      )}
+      {shareFeedback && (
+        <p role="status" className="t fa-number mt-2 text-gaia-700/60">
+          {shareFeedback.text}{' '}
+          {shareFeedback.url && <a href={shareFeedback.url} target="_blank" rel="noreferrer" className="font-semibold underline">Ouvrir WhatsApp</a>}
         </p>
       )}
     </article>
