@@ -70,6 +70,24 @@
 .pr-sheet-cards  { column-gap: var(--cards-gap); }
 .pr-sheet-card   { min-height: 140px; }
 .pr-sheet-section { display: flex; flex-direction: column; row-gap: 8px; }
+.pr-sheet-divider { width: 100%; border-top: 1px solid rgb(9 48 93 / 18%); }
+.pr-sheet-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--color-surface); }
+.pr-sheet-tab { flex: 1; padding: 9px 14px; border-radius: 10px; color: var(--color-gaia-700); cursor: pointer; transition: background-color 0.18s ease, color 0.18s ease; --size: 16px; --weight: 600; --width: 70%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; }
+.pr-sheet-tab:hover:not([aria-selected="true"]) { background: var(--color-gaia-200); }
+.pr-sheet-tab[aria-selected="true"] { background: #fff; color: var(--color-gaia-900); box-shadow: 0 1px 5px rgb(9 48 93 / 12%); }
+.pr-sheet-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.pr-sheet-tabpanel { display: flex; flex-direction: column; row-gap: var(--section-gap); outline: none; }
+.pr-sheet-tabpanel[hidden] { display: none; }
+.pr-comment-list { display: flex; flex-direction: column; gap: 10px; }
+.pr-comment-item { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border-radius: 16px; background: var(--color-surface); }
+.pr-comment-number { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border-radius: 50%; background: var(--color-gaia-200); color: var(--color-gaia-900); --size: 14px; --weight: 700; --width: 70%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; }
+.pr-comment-text { white-space: pre-wrap; overflow-wrap: anywhere; --size: 16px; --weight: 400; --width: 70%; --lh: 1.35; --ls: 0em; --x: 0px; --y: 0px; }
+.pr-comment-meta { margin-top: 7px; color: var(--color-gaia-700); opacity: 0.65; --size: 13px; --weight: 400; --width: 70%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
+.pr-comment-count { color: var(--color-gaia-700); opacity: 0.65; --size: 14px; --weight: 600; --width: 70%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
+.pr-comment-form { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pr-comment-label { --size: 16px; --weight: 600; --width: 70%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
+.pr-comment-input { width: 100%; min-height: 110px; padding: 12px 14px; border: 1px solid var(--color-gaia-200); border-radius: 14px; background: var(--color-surface); color: var(--color-gaia-900); resize: vertical; outline: none; --size: 16px; --weight: 400; --width: 70%; --lh: 1.35; --ls: 0em; --x: 0px; --y: 0px; }
+.pr-comment-input:focus { border-color: var(--color-gaia-500); box-shadow: 0 0 0 3px rgb(9 48 93 / 10%); }
 
 /* Les trois boutons de statut : le choisi prend la couleur de sa pastille dans la liste */
 .pr-sheet-statuts { gap: var(--statut-gap); }

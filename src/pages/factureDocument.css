@@ -89,7 +89,7 @@
 .fd-pill-part { background: var(--color-accent); color: #fff; }
 .fd-pill-due  { background: var(--color-danger); color: #fff; }
 
-.fd-meta    { display: grid; grid-template-columns: repeat(var(--meta-cols), minmax(0, 1fr)); gap: 10px 16px; padding: 11px 16px; background: #eef3fa; border-radius: var(--group-radius); }
+.fd-meta    { display: grid; grid-template-columns: repeat(var(--meta-cols), minmax(0, 1fr)); gap: 10px 16px; padding: 11px 16px; background: #eef3fa; border: 0; border-radius: 0; }
 .fd-meta:empty { display: none; }
 .fd-info    { min-width: 0; }
 .fd-info .fd-value { margin-top: 3px; }

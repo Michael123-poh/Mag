@@ -631,6 +631,50 @@ router.get(
   }),
 )
 
+const PrestationComment = z.object({
+  contenu: z.string().trim().min(1).max(2000),
+})
+const COMMENTAIRES_MIGRATION_ERROR = 'Base à mettre à jour : exécutez database/migration_prestation_commentaires.sql'
+
+router.get('/:id/commentaires', async (req, res, next) => {
+  const id = toId(req.params.id)
+  if (!id) return res.status(400).json({ error: 'Identifiant invalide' })
+  try {
+    const prestation = await queryOne('SELECT id FROM prestations WHERE id = ?', [id])
+    if (!prestation) return res.status(404).json({ error: 'Prestation introuvable' })
+    const commentaires = await query(
+      `SELECT c.id, c.contenu, c.created_at AS cree, e.nom AS auteur
+         FROM prestation_commentaires c
+         LEFT JOIN employes e ON e.id = c.employe_id
+        WHERE c.prestation_id = ?
+        ORDER BY c.id`,
+      [id],
+    )
+    res.json({ commentaires })
+  } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ error: COMMENTAIRES_MIGRATION_ERROR })
+    next(err)
+  }
+})
+
+router.post('/:id/commentaires', async (req, res, next) => {
+  const id = toId(req.params.id)
+  const parsed = PrestationComment.safeParse(req.body)
+  if (!id || !parsed.success) return res.status(400).json({ error: 'Saisissez un commentaire de 1 à 2000 caractères' })
+  try {
+    const prestation = await queryOne('SELECT id FROM prestations WHERE id = ?', [id])
+    if (!prestation) return res.status(404).json({ error: 'Prestation introuvable' })
+    const result = await query(
+      'INSERT INTO prestation_commentaires (prestation_id, employe_id, contenu) VALUES (?, ?, ?)',
+      [id, req.user.id, parsed.data.contenu],
+    )
+    res.status(201).json({ id: result.insertId })
+  } catch (err) {
+    if (err?.code === 'ER_NO_SUCH_TABLE') return res.status(503).json({ error: COMMENTAIRES_MIGRATION_ERROR })
+    next(err)
+  }
+})
+
 // Document proforma imprimable avant encaissement : aucune facture officielle n'est créée.
 router.get(
   '/:id/proforma',

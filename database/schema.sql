@@ -154,6 +154,17 @@ CREATE TABLE prestation_lignes (
   FOREIGN KEY (tarif_id)      REFERENCES tarifs(id)      ON DELETE SET NULL
 );
 
+CREATE TABLE prestation_commentaires (
+  id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  prestation_id INT UNSIGNED NOT NULL,
+  employe_id    INT UNSIGNED NOT NULL,
+  contenu       TEXT NOT NULL,
+  created_at    TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_prestation_commentaires_prestation (prestation_id, id),
+  FOREIGN KEY (prestation_id) REFERENCES prestations(id) ON DELETE CASCADE,
+  FOREIGN KEY (employe_id) REFERENCES employes(id)
+);
+
 -- ----------------------------------------------------------------------------
 -- 4. PROJETS (créatif) — distincts des PRESTATIONS
 -- ----------------------------------------------------------------------------

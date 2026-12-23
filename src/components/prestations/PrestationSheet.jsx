@@ -6,6 +6,7 @@ import { api } from '../../api/client.js'
 import { useApi } from '../../hooks/useApi.js'
 import { fmtDate, fmtMoney } from '../../lib/format.js'
 import ServiceAdditionForm from './ServiceAdditionForm.jsx'
+import PrestationComments from './PrestationComments.jsx'
 
 const STATUTS = [
   { value: 'a_faire', label: 'À faire' },
@@ -72,6 +73,9 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  const [selectedTab, setSelectedTab] = useState({ id, value: 'infos' })
+  const activeTab = selectedTab.id === id ? selectedTab.value : 'infos'
+  const selectTab = (value) => setSelectedTab({ id, value })
 
   // Flèche gauche / droite : prestation précédente / suivante de la liste (on s'arrête aux extrémités)
   const index = ids.indexOf(id)
@@ -89,7 +93,7 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
     closeRef.current?.focus()
     const onKey = (e) => {
       if (e.key === 'Escape') return onClose()
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) {
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.closest('[role="tablist"]')) {
         e.preventDefault()
         go(e.key === 'ArrowLeft' ? -1 : 1)
       }
@@ -268,6 +272,40 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
               />
             </div>
 
+            <div className="pr-sheet-divider" />
+            <div
+              role="tablist"
+              aria-label="Contenu de la prestation"
+              className="pr-sheet-tabs"
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+                event.preventDefault()
+                const nextTab = activeTab === 'infos' ? 'commentaires' : 'infos'
+                selectTab(nextTab)
+                document.getElementById(`pr-sheet-tab-${nextTab}`)?.focus()
+              }}
+            >
+              {[
+                ['infos', 'Informations'],
+                ['commentaires', 'Commentaires'],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  id={`pr-sheet-tab-${value}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === value}
+                  aria-controls={`pr-sheet-panel-${value}`}
+                  tabIndex={activeTab === value ? 0 : -1}
+                  onClick={() => selectTab(value)}
+                  className="t pr-sheet-tab"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div id="pr-sheet-panel-infos" role="tabpanel" aria-labelledby="pr-sheet-tab-infos" tabIndex={0} hidden={activeTab !== 'infos'} className="pr-sheet-tabpanel">
             <div className="flex flex-wrap items-center gap-2">
               {!locked && !stale && (
                 <button type="button" onClick={() => setAddingService((open) => !open)} className="t pr-pay-btn rounded-full bg-gaia-700 text-white">
@@ -411,6 +449,10 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
             )}
 
             <p className="t pr-sheet-foot mt-auto pt-6 text-gaia-700/60">Responsable : {p.responsable ? nomEmploye(p.responsable) : '—'}</p>
+            </div>
+            <div id="pr-sheet-panel-commentaires" role="tabpanel" aria-labelledby="pr-sheet-tab-commentaires" tabIndex={0} hidden={activeTab !== 'commentaires'} className="pr-sheet-tabpanel">
+              {activeTab === 'commentaires' && <PrestationComments prestationId={id} />}
+            </div>
           </>
         )}
       </article>
