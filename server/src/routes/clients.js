@@ -60,7 +60,7 @@ function buildFilter(p, t) {
     params.push(type)
   }
   if (activite) {
-    where.push('c.activite = ?')
+    where.push('TRIM(c.activite) = ?')
     params.push(activite)
   }
   const hasProjet = 'EXISTS (SELECT 1 FROM projets pr WHERE pr.client_id = c.id)'
@@ -323,7 +323,19 @@ router.get(
       folders.push({ slot: card.slot, filters: card.filters, custom: card.custom, count: n.n })
     }
 
-    return { folders, clients: rows.map((r) => ({ ...r, tone: toneOf(r.id) })), page, pages, total, size: PAGE_SIZE }
+    const activitesDb = await query(
+      `SELECT DISTINCT TRIM(activite) AS activite
+         FROM clients
+        WHERE activite IS NOT NULL AND TRIM(activite) <> ''`,
+    )
+    const secteurs = [...new Set([
+      ...ACTIVITES.filter((activite) => activite !== 'Autre'),
+      ...activitesDb
+        .map((row) => row.activite)
+        .filter((activite) => activite.toLocaleLowerCase('fr') !== 'autre'),
+    ])].sort((a, b) => a.localeCompare(b, 'fr'))
+
+    return { folders, clients: rows.map((r) => ({ ...r, tone: toneOf(r.id) })), secteurs, page, pages, total, size: PAGE_SIZE }
   }),
 )
 

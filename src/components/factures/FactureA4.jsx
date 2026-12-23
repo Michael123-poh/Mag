@@ -1,4 +1,5 @@
 import '../../pages/factureDocument.css'
+import gaiaLogo from '../../assets/Gaia_logo_principal@3x.png'
 import { fmtDate, fmtDateLong, fmtMoney } from '../../lib/format.js'
 import { nombreEnLettres } from '../../lib/nombreEnLettres.js'
 
@@ -9,6 +10,16 @@ const STATUT = {
 }
 
 const xaf = (n) => `${fmtMoney(n)} xaf`
+const sansPrefixeAutres = (value) => String(value ?? '').replace(/^Autres?\s*-\s*/i, '').trim()
+
+function titreGroupe(group) {
+  const titre = String(group.titre ?? '').trim()
+  if (group.type !== 'prestation') return titre
+  if (/^Autres?$/i.test(titre)) {
+    return sansPrefixeAutres(group.details?.[0]?.libelle) || titre
+  }
+  return sansPrefixeAutres(titre) || titre
+}
 
 // Titre numéroté d'une section du document
 function Section({ numero, titre, children }) {
@@ -41,6 +52,7 @@ export default function FactureA4({ data, proforma = false }) {
   const encaisse = Number(f.encaisse ?? 0)
   const reste = Math.max(0, Number(f.reste ?? Number(f.total) - encaisse))
   const niu = String(e.niu ?? '').replace(/^(?:NIU|NUI)\.?\s*/i, '')
+  const nuiClient = String(c.niu ?? '').replace(/^(?:NIU|NUI)\.?\s*/i, '').trim()
   const rccm = String(e.rccm ?? '').replace(/^RCCM\.?\s*/i, '')
   const identiteEntreprise = [niu && `NIU : ${niu}`, rccm && `RCCM : ${rccm}`].filter(Boolean).join('   ·   ')
   const adresseClient = [c.adresse, c.ville].filter(Boolean).join(', ')
@@ -50,7 +62,7 @@ export default function FactureA4({ data, proforma = false }) {
     {/* ---- En-tête : l'entreprise à gauche, la facture à droite ---- */}
     <header className="fd-head">
     <div>
-        <p className="t fd-company">{e.nom}</p>
+        <img className="fd-company-logo" src={gaiaLogo} alt="GAIA" />
         {e.slogan && <p className="t fd-slogan">{e.slogan}</p>}
         <div className="fd-company-lines">
           {[e.adresse, '674410693', 'hello@gaiaimagine.com', e.site].filter(Boolean).map((l) => (
@@ -84,6 +96,7 @@ export default function FactureA4({ data, proforma = false }) {
           <Info label="Téléphone">{c.telephone}</Info>
           <Info label="Adresse">{adresseClient}</Info>
           <Info label="E-mail">{c.email}</Info>
+          <Info label="NUI">{nuiClient}</Info>
         </dl>
       </div>
     </Section>
@@ -91,11 +104,11 @@ export default function FactureA4({ data, proforma = false }) {
     {/* ---- 2. Détail : chaque prestation ou projet, avec ses lignes ---- */}
     <Section numero="2" titre={proforma ? 'Détail de la proforma' : 'Détail de la facture'}>
       {groupes.map((g, i) => (
-        <div key={`${g.ref}-${i}`} className="fd-group">
+        <div key={`${g.ref}-${i}`} className={`fd-group${i === 0 ? ' fd-group-no-border' : ''}`}>
           <div className="fd-group-head">
             <div className="min-w-0">
               <p className="t fd-group-title">
-                <span className="fd-group-num">2.{i + 1}</span> {g.titre}
+                <span className="fd-group-num">2.{i + 1}</span> {titreGroupe(g)}
               </p>
               <p className="t fd-small">
                 {g.type === 'prestation' ? 'Prestation' : 'Projet'} {g.ref}
@@ -119,7 +132,7 @@ export default function FactureA4({ data, proforma = false }) {
                 {g.details.map((d, j) => (
                   <tr key={j}>
                     <td className="t fd-td">
-                      <span className="fd-line-num">2.{i + 1}.{j + 1}</span> {d.libelle}
+                      <span className="fd-line-num">2.{i + 1}.{j + 1}</span> {g.type === 'prestation' ? sansPrefixeAutres(d.libelle) : d.libelle}
                     </td>
                     {g.type === 'prestation' && <td className="t fd-td fd-num">{String(d.libelle || '').startsWith('Autres - ') && Number(d.quantite) === 1 ? '—' : fmtMoney(d.quantite)}</td>}
                     {g.type === 'prestation' && <td className="t fd-td fd-num">{String(d.libelle || '').startsWith('Autres - ') && Number(d.quantite) === 1 ? '—' : fmtMoney(d.prixUnitaire)}</td>}
@@ -144,8 +157,8 @@ export default function FactureA4({ data, proforma = false }) {
             <td className="t fd-total-value">{xaf(f.total)}</td>
           </tr>
           <tr>
-            <td className="t fd-total-label">PAYÉ</td>
-            <td className="t fd-total-value">{xaf(encaisse)}</td>
+            <td className="t fd-total-label">{proforma ? 'À PAYER' : 'PAYÉ'}</td>
+            <td className="t fd-total-value">{xaf(proforma ? reste : encaisse)}</td>
           </tr>
           <tr className={reste > 0 ? 'fd-total-due' : 'fd-total-done'}>
             <td className="t fd-total-label">RESTE À PAYER</td>

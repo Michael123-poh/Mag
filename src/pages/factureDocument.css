@@ -44,7 +44,7 @@
 /* ==========================================================================
    2. TEXTES
    ========================================================================== */
-.fd-company     { --font: var(--f-anton); --size: 34px; --weight: 400; --width: 85%; --lh: 0.5; --ls: 0em; --x: 0px; --y: 0px; color: var(--brand); }
+.fd-company-logo { display: block; width: 48mm; max-width: 100%; height: 16mm; object-fit: contain; object-position: left center; }
 .fd-slogan      { --size: 16px; --weight: 400; --width: 72%; --lh: 1.1; --ls: 0em; --x: 0px; --y: 0px; opacity: 0.75; margin-top: 4px; }
 .fd-small       { --size: 14px; --weight: 400; --width: 72%; --lh: 1.02; --ls: 0em; --x: 0px; --y: 0px; opacity: 0.8; }
 .fd-doc-title   { --font: var(--f-anton); --size: 38px; --weight: 400; --width: 85%; --lh: 0.4; --ls: 0.04em; --x: 0px; --y: 0px; color: var(--brand); }
@@ -85,11 +85,11 @@
 .fd-company-lines { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
 .fd-head-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .fd-pill    { display: inline-block; padding: 4px 14px; border-radius: 9999px; margin-top: 4px; }
-.fd-pill-ok   { background: color-mix(in oklch, var(--color-accent) 52%, var(--color-surface)); color: var(--color-gaia-900); }
+.fd-pill-ok   { background: var(--color-accent); color: #fff; }
 .fd-pill-part { background: var(--color-accent); color: #fff; }
 .fd-pill-due  { background: var(--color-danger); color: #fff; }
 
-.fd-meta    { display: grid; grid-template-columns: repeat(var(--meta-cols), minmax(0, 1fr)); gap: 10px 16px; padding: 11px 16px; background: var(--soft); border-radius: var(--group-radius); }
+.fd-meta    { display: grid; grid-template-columns: repeat(var(--meta-cols), minmax(0, 1fr)); gap: 10px 16px; padding: 11px 16px; background: #eef3fa; border-radius: var(--group-radius); }
 .fd-meta:empty { display: none; }
 .fd-info    { min-width: 0; }
 .fd-info .fd-value { margin-top: 3px; }
@@ -101,9 +101,12 @@
 .fd-client  { display: flex; flex-direction: column; gap: 6px; }
 .fd-client-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
 
-.fd-group   { border: 1px solid var(--line); border-radius: var(--group-radius); overflow: hidden; break-inside: avoid; }
+.fd-group   { border: 1px solid #cbd8e8; border-radius: var(--group-radius); overflow: hidden; break-inside: avoid; }
+.fd-group-no-border { border: 0; border-radius: 0; }
+.fd-group-no-border .fd-table thead th,
+.fd-group-no-border .fd-table tbody tr + tr td { border: 0; }
 .fd-group + .fd-group { margin-top: 4px; }
-.fd-group-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 10px 14px; background: var(--soft); }
+.fd-group-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 10px 14px; background: #eef3fa; }
 .fd-group-num  { opacity: 0.55; margin-right: 4px; }
 .fd-nodetail   { padding: 10px 14px; }
 
@@ -123,6 +126,7 @@
 .fd-total-due td { background: var(--soft); }
 .fd-total-due .fd-total-value { color: var(--due); }
 .fd-total-done td { background: var(--soft); }
+.fd-total-done .fd-total-value { color: var(--color-accent); }
 
 .fd-pay     { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
 

@@ -73,6 +73,18 @@ export default function FilterPopup({
                   onChange={(event) => onChange({ ...value, [cat.key]: event.target.value || null })}
                   className="w-full max-w-md rounded-xl border border-gaia-200 bg-surface px-4 py-2 text-gaia-900 outline-none focus:border-gaia-500"
                 />
+              ) : cat.type === 'select' ? (
+                <select
+                  aria-label={cat.label}
+                  value={value[cat.key] ?? ''}
+                  onChange={(event) => onChange({ ...value, [cat.key]: event.target.value || null })}
+                  className="w-full max-w-md rounded-xl border border-gaia-200 bg-surface px-4 py-2 text-gaia-900 outline-none focus:border-gaia-500"
+                >
+                  <option value="">Tous les secteurs</option>
+                  {cat.options.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
               ) : (
                 <div className={`${prefix}-chips flex flex-wrap`}>
                   {cat.options.map((o) => {

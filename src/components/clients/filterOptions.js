@@ -43,9 +43,8 @@ export const categories = [
   {
     key: 'activite',
     label: 'Secteur d’activité',
-    type: 'text',
-    placeholder: 'Ex. Commerce, Conseil en énergie',
-    maxLength: 60,
+    type: 'select',
+    options: [],
     allowNone: true,
   },
 ]

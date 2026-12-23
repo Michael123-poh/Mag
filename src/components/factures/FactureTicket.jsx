@@ -23,12 +23,15 @@ const Rule = () => <hr className="tk-rule" />
 
 function operationsOf(group) {
   const lignes = (group.details || []).map((detail) => {
-    const parts = String(detail.libelle || '').split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean)
+    const libelle = String(detail.libelle || '')
+    const estAutre = /^Autres?\s*-\s*/i.test(libelle)
+    const designation = libelle.replace(/^Autres?\s*-\s*/i, '').trim()
+    const parts = (estAutre ? designation : libelle).split(/\s+-\s+/).map((part) => part.trim()).filter(Boolean)
     const premier = parts.shift() || group.titre
     const estDimension = /^\d+(?:[.,]\d+)?\s*(?:mm|cm)?\s*[*x×]\s*\d+/i.test(premier)
     return {
       detail,
-      base: estDimension ? group.titre : premier,
+      base: estAutre ? premier : estDimension ? group.titre : premier,
       caracteristiques: estDimension ? [premier, ...parts] : parts,
     }
   })
@@ -187,7 +190,7 @@ export default function FactureTicket({ data, proforma = false }) {
       <section className="tk-totals">
         <Row left="MONTANT TOTAL" right={montantTotal || f.total} />
         {remise > 0 && <Row left="REMISE EXCEPT." right={remise} />}
-        <Row left="PAYÉ" right={encaisse} strong />
+        <Row left={proforma ? 'À PAYER' : 'PAYÉ'} right={proforma ? reste : encaisse} strong />
         <Row left="RESTE À PAYER" right={reste} strong />
       </section>
 

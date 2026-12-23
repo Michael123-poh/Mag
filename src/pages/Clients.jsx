@@ -27,6 +27,12 @@ export default function Clients() {
 
   // Chaque carte : filtre personnalisé enregistré, nombre de clients qu'il donne, et mots qui le décrivent
   const cartes = data.folders.map((f) => ({ ...f, ...cardLabels(f.filters) }))
+  const filtersCategories = categories.map((category) => {
+    if (category.key !== 'activite') return category
+    const secteurs = [...new Set([...(data.secteurs ?? []), cf.filters.activite, cf.applied.activite].filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, 'fr'))
+    return { ...category, options: secteurs.map((secteur) => ({ value: secteur, label: secteur })) }
+  })
 
   return (
     <PageShell>
@@ -61,7 +67,7 @@ export default function Clients() {
       {cf.open !== null && (
         <FilterPopup
           prefix="cl-pop"
-          categories={categories}
+          categories={filtersCategories}
           summary={summarize(cf.filters)}
           value={cf.filters}
           onChange={cf.setFilters}
