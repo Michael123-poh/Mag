@@ -19,6 +19,11 @@ export const emptyClient = {
   email: '',
   forme: '',
   activite: '',
+  activiteAutre: '',
+  representantNom: '',
+  representantFonction: '',
+  representantTelephone: '',
+  representantEmail: '',
   chiffre: '',
 }
 
@@ -37,6 +42,23 @@ export function checkActivite(v) {
   const e = {}
   if (!v.forme) e.forme = 'Choisissez une forme juridique'
   if (!v.activite) e.activite = "Choisissez l'activité"
+  if (v.activite === 'Autre' && (v.activiteAutre.trim().length < 2 || v.activiteAutre.trim().length > 60)) {
+    e.activiteAutre = 'Indiquez le secteur d’activité (2 à 60 caractères)'
+  }
+  if (v.forme !== 'Particulier') {
+    const hasRepresentativeDetails = [
+      v.representantNom,
+      v.representantFonction,
+      v.representantTelephone,
+      v.representantEmail,
+    ].some((value) => value.trim())
+    if (hasRepresentativeDetails && v.representantNom.trim().length < 2) {
+      e.representantNom = 'Indiquez le nom complet du représentant'
+    }
+    if (v.representantEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.representantEmail.trim())) {
+      e.representantEmail = 'Adresse e-mail invalide'
+    }
+  }
   return e
 }
 
@@ -50,7 +72,15 @@ export function toBody(v) {
     email: v.email.trim(),
     niu: v.niu.trim(),
     forme_juridique: v.forme,
-    activite: v.activite,
+    activite: v.activite === 'Autre' ? v.activiteAutre.trim() : v.activite,
     chiffre_affaire: v.chiffre ? Number(v.chiffre) : null,
+    ...(v.forme !== 'Particulier' && v.representantNom.trim() && {
+      representant: {
+        nom: v.representantNom.trim(),
+        fonction: v.representantFonction.trim(),
+        telephone: v.representantTelephone.trim(),
+        email: v.representantEmail.trim(),
+      },
+    }),
   }
 }

@@ -7,7 +7,7 @@ import FactureTicket from '../components/factures/FactureTicket.jsx'
 // Le PDF est donc identique à ce qu'on voit à l'écran. Les bibliothèques (html-to-image, jsPDF) ne sont chargées qu'au premier téléchargement.
 //   data   : la réponse de GET /api/factures/:id ou /api/prestations/:id/proforma
 //   format : 'a4' (une ou plusieurs pages A4) ou 'ticket' (une page de 80 mm de large, de la hauteur du ticket)
-//   options.proforma : affiche explicitement PROFORMA sur le ticket sans créer de facture officielle
+//   options.proforma : identifie le document comme une proforma sans créer de facture officielle
 // Retourne le nom du fichier : « FA-2026-0153.pdf » (A4) ou « FA-2026-0153-ticket.pdf ».
 
 // Polices : html-to-image ne peut pas lire la feuille de style de Google Fonts (autre site). On la récupère nous-mêmes et on place
@@ -65,7 +65,7 @@ export async function telechargerFacture(data, format, { proforma = false } = {}
     flushSync(() =>
       root.render(
         <div className="fd-page" style={{ padding: 0, minHeight: 0, background: '#fff' }}>
-          {ticket ? <FactureTicket data={data} proforma={proforma} /> : <FactureA4 data={data} />}
+          {ticket ? <FactureTicket data={data} proforma={proforma} /> : <FactureA4 data={data} proforma={proforma} />}
         </div>,
       ),
     )

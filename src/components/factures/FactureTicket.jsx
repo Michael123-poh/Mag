@@ -88,15 +88,18 @@ export default function FactureTicket({ data, proforma = false }) {
   const montantTotal = groupes.reduce((sum, group) => sum + Number(group.montant || 0), 0)
   const operations = groupOperations(groupes)
   const remise = Math.max(0, montantTotal - Number(f.total || 0))
-  const niuEntreprise = String(e.niu || '').replace(/^NIU\.?\s*/i, '')
+  const encaisse = Number(f.encaisse ?? 0)
+  const reste = Math.max(0, Number(f.total || 0) - encaisse)
+  const niuEntreprise = String(e.niu || '').replace(/^(?:NIU|NUI)\.?\s*/i, '')
   const infosEntreprise = [
     { value: niuEntreprise && `NIU. ${niuEntreprise}` },
     { value: e.adresse || 'Rue Castelnau, Akwa' },
     { value: e.ville || (!/douala/i.test(e.adresse || '') ? 'Douala-Cameroun' : '') },
-    { value: e.telephone || '00237 674 410 693' },
-    { value: e.email || 'hello@gaiaimagine.com', email: true },
+    { value: '674410693' },
+    { value: 'hello@gaiaimagine.com', email: true },
   ].filter((line) => line.value)
-  const infosClient = [c.niu && `NIU.${c.niu}`, c.telephone, c.adresse, 'DOUALA-CAMEROUN'].filter(Boolean)
+  const niuClient = String(c.niu || '').replace(/^(?:NIU|NUI)\.?\s*/i, '')
+  const infosClient = [niuClient && `NIU.${niuClient}`, c.telephone, c.adresse, 'DOUALA-CAMEROUN'].filter(Boolean)
 
   return (
     <article ref={measure} className="tk-ticket">
@@ -111,7 +114,7 @@ export default function FactureTicket({ data, proforma = false }) {
         </div>
 
         <div className="tk-recipient">
-          <h1 className="t tk-title">FACTURE</h1>
+          <h1 className="t tk-title">{proforma ? 'PROFORMA' : 'FACTURE'}</h1>
           <div className="tk-invoice-meta">
             <p className="t tk-invoice-number">{f.numero}</p>
             <p className="t tk-small tk-agent">AGENT : {upper(f.emisePar || '—')}</p>
@@ -184,15 +187,15 @@ export default function FactureTicket({ data, proforma = false }) {
       <section className="tk-totals">
         <Row left="MONTANT TOTAL" right={montantTotal || f.total} />
         {remise > 0 && <Row left="REMISE EXCEPT." right={remise} />}
-        <Row left="NET À PAYER" right={f.total} strong />
+        <Row left="PAYÉ" right={encaisse} strong />
+        <Row left="RESTE À PAYER" right={reste} strong />
       </section>
 
       <hr className="tk-rule tk-rule-words" />
 
       <section className="tk-words">
-        <p className="t tk-words-title">{proforma ? 'MONTANT ESTIMATIF DE LA PROFORMA :' : 'ARRÊTER VOTRE PRÉSENTE FACTURE À LA SOMME DE:'}</p>
+        <p className="t tk-words-title">ARRÊTER VOTRE PRÉSENTE FACTURE À LA SOMME DE:</p>
         <p className="t tk-words-text">{upper(nombreEnLettres(f.total))} FRANCS CFA.</p>
-        {proforma && <p className="t tk-small">DOCUMENT PROFORMA — NE CONSTITUE PAS UNE FACTURE OFFICIELLE.</p>}
       </section>
 
       <hr className="tk-rule tk-rule-words" />

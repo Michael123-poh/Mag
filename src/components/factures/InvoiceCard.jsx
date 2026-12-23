@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, Ellipsis, FileText, Pencil, Receipt, Send, Trash2 } from 'lucide-react'
+import { Download, Ellipsis, FileText, Receipt, Send, Trash2 } from 'lucide-react'
 import { api } from '../../api/client.js'
 import { fmtDate } from '../../lib/format.js'
 import Avatar from '../ui/Avatar.jsx'
@@ -34,7 +34,6 @@ function Amount({ value, className = '' }) {
 
 // download : 'a4' ou 'ticket' = télécharge la facture en PDF dans ce format
 const menu = [
-  { icon: Pencil, label: 'Modifier' },
   { icon: Send, label: 'Envoyer au client' },
   { icon: Download, label: 'Télécharger le PDF (A4)', download: 'a4' },
   { icon: Receipt, label: 'Télécharger le ticket 80 mm', download: 'ticket' },

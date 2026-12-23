@@ -275,7 +275,7 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
                 </button>
               )}
               <button type="button" disabled={stale} onClick={() => navigate(`/prestations/${id}/proforma`)} className="t pr-pay-btn flex items-center gap-2 rounded-full bg-surface text-gaia-700 disabled:opacity-60">
-                <Printer size={16} /> Proforma 80 mm
+                <Printer size={16} /> Proforma
               </button>
               {canDelete && !confirmDelete && (
                 <button type="button" onClick={() => setConfirmDelete(true)} className="t pr-pay-btn ml-auto flex items-center gap-2 text-danger">

@@ -35,6 +35,7 @@ const toParams = (f) => ({
   solde: f.solde ?? '',
   acompte: f.acompte ?? '',
   anciennete: f.anciennete ?? '',
+  activite: f.activite ?? '',
 })
 
 // Construit le WHERE (et ses paramètres) à partir des filtres
@@ -46,6 +47,7 @@ function buildFilter(p, t) {
   const acompte = PALIERS.includes(one(p.acompte)) ? Number(p.acompte) * 1000 : null
   const anciennete = ANCIENNETE[one(p.anciennete)]
   const recent = one(p.anciennete) === 'recent' // activité dans les 30 derniers jours
+  const activite = one(p.activite).trim().slice(0, 60)
 
   const where = []
   const params = []
@@ -56,6 +58,10 @@ function buildFilter(p, t) {
   if (type) {
     where.push('tc.libelle = ?')
     params.push(type)
+  }
+  if (activite) {
+    where.push('c.activite = ?')
+    params.push(activite)
   }
   const hasProjet = 'EXISTS (SELECT 1 FROM projets pr WHERE pr.client_id = c.id)'
   const hasPrestation = 'EXISTS (SELECT 1 FROM prestations pe WHERE pe.client_id = c.id)'
@@ -105,7 +111,7 @@ const NewClient = z.object({
   email: z.string().trim().email().max(160),
   niu: z.string().trim().max(40).optional().default(''),
   forme_juridique: z.enum(FORMES),
-  activite: z.enum(ACTIVITES),
+  activite: z.string().trim().min(2).max(60),
   chiffre_affaire: z.number().int().min(0).max(1e12).nullable(),
 })
 
@@ -116,12 +122,20 @@ const NewRepresentant = z.object({
   email: z.union([z.literal(''), z.string().trim().email().max(160)]).optional().default(''),
 })
 
+const NewClientCreate = NewClient.extend({
+  representant: NewRepresentant.optional(),
+}).superRefine((client, ctx) => {
+  if (client.representant && client.forme_juridique === 'Particulier') {
+    ctx.addIssue({ code: 'custom', path: ['representant'], message: 'Un représentant ne peut être ajouté qu’à une entreprise' })
+  }
+})
+
 // Listes proposées dans les menus déroulants de la fiche
 router.get('/options', (req, res) => res.json({ formes: FORMES, activites: ACTIVITES }))
 
 router.post('/', async (req, res, next) => {
   try {
-    const parsed = NewClient.safeParse(req.body)
+    const parsed = NewClientCreate.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Informations invalides : vérifiez les champs' })
     const c = { ...parsed.data, nom: parsed.data.nom.toLocaleUpperCase('fr') }
 
@@ -134,6 +148,14 @@ router.post('/', async (req, res, next) => {
     const type = await queryOne('SELECT id FROM types_client WHERE libelle = ?', [isPerson ? 'Personne' : 'Entreprise'])
     const hasNiu = await clientNiuAvailable()
     if (c.niu && !hasNiu) return res.status(503).json({ error: 'Exécutez database/migration_client_niu.sql pour enregistrer le NIU du client' })
+    if (c.representant) {
+      try {
+        await queryOne('SELECT id FROM representants LIMIT 0')
+      } catch (err) {
+        if (err?.code !== 'ER_NO_SUCH_TABLE') throw err
+        return res.status(503).json({ error: 'Table representants manquante : importez database/migration_representants.sql' })
+      }
+    }
 
     // Le code (ex. CL-EN012) dépend de l'identifiant : on l'ajuste juste après l'insertion, dans la même transaction
     const conn = await pool.getConnection()
@@ -149,6 +171,13 @@ router.post('/', async (req, res, next) => {
       )
       const code = `CL-${isPerson ? 'PE' : 'EN'}${String(ins.insertId).padStart(3, '0')}`
       await conn.execute('UPDATE clients SET code = ? WHERE id = ?', [code, ins.insertId])
+      if (c.representant) {
+        const r = c.representant
+        await conn.execute(
+          'INSERT INTO representants (client_id, nom, fonction, telephone, email) VALUES (?, ?, ?, ?, ?)',
+          [ins.insertId, r.nom.toLocaleUpperCase('fr'), r.fonction || null, r.telephone || null, r.email || null],
+        )
+      }
       await conn.commit()
       res.status(201).json({ id: ins.insertId, code })
     } catch (err) {

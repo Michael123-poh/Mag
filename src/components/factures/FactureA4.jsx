@@ -1,5 +1,5 @@
 import '../../pages/factureDocument.css'
-import { fmtDate, fmtDateLong, fmtMoney, fmtTime } from '../../lib/format.js'
+import { fmtDate, fmtDateLong, fmtMoney } from '../../lib/format.js'
 import { nombreEnLettres } from '../../lib/nombreEnLettres.js'
 
 const STATUT = {
@@ -33,14 +33,17 @@ function Info({ label, children }) {
   )
 }
 
-// Facture sur feuille A4 : un document organisé en sections numérotées (identité, client, détail, récapitulatif, paiements, modalités).
+// Facture sur feuille A4 : identité, client, détail, récapitulatif et signatures.
 //   data : la réponse de GET /api/factures/:id (facture, client, groupes, paiements, entreprise)
-export default function FactureA4({ data }) {
-  const { facture: f, client: c, groupes, paiements, entreprise: e } = data
+export default function FactureA4({ data, proforma = false }) {
+  const { facture: f, client: c, groupes, entreprise: e } = data
   const statut = STATUT[f.statut]
-  const nbLignes = groupes.reduce((n, g) => n + Math.max(g.details.length, 1), 0)
+  const encaisse = Number(f.encaisse ?? 0)
+  const reste = Math.max(0, Number(f.reste ?? Number(f.total) - encaisse))
+  const niu = String(e.niu ?? '').replace(/^(?:NIU|NUI)\.?\s*/i, '')
+  const rccm = String(e.rccm ?? '').replace(/^RCCM\.?\s*/i, '')
+  const identiteEntreprise = [niu && `NIU : ${niu}`, rccm && `RCCM : ${rccm}`].filter(Boolean).join('   ·   ')
   const adresseClient = [c.adresse, c.ville].filter(Boolean).join(', ')
-  const identiteEntreprise = [e.niu && `NIU : ${e.niu}`, e.rccm && `RCCM : ${e.rccm}`].filter(Boolean).join('   ·   ')
 
   return (
   <article className="fd-sheet">
@@ -50,7 +53,7 @@ export default function FactureA4({ data }) {
         <p className="t fd-company">{e.nom}</p>
         {e.slogan && <p className="t fd-slogan">{e.slogan}</p>}
         <div className="fd-company-lines">
-          {[e.adresse, e.telephone, e.email, e.site].filter(Boolean).map((l) => (
+          {[e.adresse, '674410693', 'hello@gaiaimagine.com', e.site].filter(Boolean).map((l) => (
             <p key={l} className="t fd-small">
               {l}
             </p>
@@ -59,9 +62,9 @@ export default function FactureA4({ data }) {
         </div>
       </div>
       <div className="fd-head-right">
-        <p className="t fd-doc-title">FACTURE</p>
+        <p className="t fd-doc-title">{proforma ? 'PROFORMA' : 'FACTURE'}</p>
         <p className="t fd-number">{f.numero}</p>
-        <span className={`t fd-pill ${statut.tone}`}>{statut.label}</span>
+        {!proforma && <span className={`t fd-pill ${statut.tone}`}>{statut.label}</span>}
       </div>
     </header>
 
@@ -78,17 +81,15 @@ export default function FactureA4({ data }) {
       <div className="fd-client">
         <p className="t fd-client-name">{c.nom}</p>
         <dl className="fd-client-info">
-          <Info label="Code client">{c.code}</Info>
-          <Info label="Forme juridique · activité">{[c.formeJuridique, c.activite].filter(Boolean).join(' · ') || null}</Info>
-          <Info label="Adresse">{adresseClient || null}</Info>
           <Info label="Téléphone">{c.telephone}</Info>
-          <Info label="Email">{c.email}</Info>
+          <Info label="Adresse">{adresseClient}</Info>
+          <Info label="E-mail">{c.email}</Info>
         </dl>
       </div>
     </Section>
 
     {/* ---- 2. Détail : chaque prestation ou projet, avec ses lignes ---- */}
-    <Section numero="2" titre={`Détail de la facture (${groupes.length} ${groupes.length > 1 ? 'éléments' : 'élément'}, ${nbLignes} ${nbLignes > 1 ? 'lignes' : 'ligne'})`}>
+    <Section numero="2" titre={proforma ? 'Détail de la proforma' : 'Détail de la facture'}>
       {groupes.map((g, i) => (
         <div key={`${g.ref}-${i}`} className="fd-group">
           <div className="fd-group-head">
@@ -139,89 +140,35 @@ export default function FactureA4({ data }) {
       <table className="fd-totals">
         <tbody>
           <tr>
-            <td className="t fd-total-label">Total de la facture</td>
+            <td className="t fd-total-label">MONTANT TOTAL</td>
             <td className="t fd-total-value">{xaf(f.total)}</td>
           </tr>
           <tr>
-            <td className="t fd-total-label">Déjà encaissé</td>
-            <td className="t fd-total-value">− {xaf(f.encaisse)}</td>
+            <td className="t fd-total-label">PAYÉ</td>
+            <td className="t fd-total-value">{xaf(encaisse)}</td>
           </tr>
-          <tr className={f.reste > 0 ? 'fd-total-due' : 'fd-total-done'}>
-            <td className="t fd-total-label">Reste à payer</td>
-            <td className="t fd-total-value">{xaf(f.reste)}</td>
+          <tr className={reste > 0 ? 'fd-total-due' : 'fd-total-done'}>
+            <td className="t fd-total-label">RESTE À PAYER</td>
+            <td className="t fd-total-value">{xaf(reste)}</td>
           </tr>
         </tbody>
       </table>
       <p className="t fd-words">
-        Arrêtée la présente facture à la somme de <strong>{nombreEnLettres(f.total)} francs CFA</strong> ({xaf(f.total)}).
+        ARRÊTER VOTRE PRÉSENTE FACTURE À LA SOMME DE: <strong>{nombreEnLettres(f.total)} francs CFA</strong>.
       </p>
     </Section>
-
-    {/* ---- 4. Paiements reçus ---- */}
-    <Section numero="4" titre="Paiements reçus">
-      {paiements.length === 0 ? (
-        <p className="t fd-small">Aucun paiement reçu pour le moment.</p>
-      ) : (
-        <table className="fd-table">
-          <thead>
-            <tr>
-              <th className="t fd-th">Date</th>
-              <th className="t fd-th">Paiement</th>
-              <th className="t fd-th">Compte</th>
-              <th className="t fd-th fd-num">Montant</th>
-              <th className="t fd-th fd-num">Reste après</th>
-            </tr>
-          </thead>
-          <tbody>
-            {paiements.map((p) => (
-              <tr key={p.id}>
-                <td className="t fd-td">
-                  {fmtDate(p.date)} <span className="fd-time">{fmtTime(p.date)}</span>
-                </td>
-                <td className="t fd-td">
-                  {p.libelle || 'Paiement'}
-                  {p.par && <span className="fd-time"> · reçu par {p.par}</span>}
-                </td>
-                <td className="t fd-td">{p.compte}</td>
-                <td className="t fd-td fd-num">{fmtMoney(p.montant)}</td>
-                <td className="t fd-td fd-num">{fmtMoney(Math.max(0, p.resteApres))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </Section>
-
-    {/* ---- 5. Modalités de paiement ---- */}
-    {(e.paiement_banque || e.paiement_mobile || e.conditions || f.reste > 0) && (
-      <Section numero="5" titre="Modalités de paiement">
-        <dl className="fd-pay">
-          <Info label="Date limite">{f.reste > 0 ? fmtDateLong(f.echeance) : null}</Info>
-          <Info label="Virement bancaire">{e.paiement_banque}</Info>
-          <Info label="Mobile money">{e.paiement_mobile}</Info>
-          <Info label="Conditions">{e.conditions}</Info>
-        </dl>
-      </Section>
-    )}
 
     {/* ---- Signatures et pied de page ---- */}
     <div className="fd-sign">
       <div>
         <p className="t fd-label">Le client</p>
-        <div className="fd-sign-box" />
+        <div className="fd-sign-space" />
       </div>
       <div>
         <p className="t fd-label">Pour {e.nom}</p>
-        <div className="fd-sign-box" />
+        <div className="fd-sign-space" />
       </div>
     </div>
-
-    <footer className="fd-foot">
-      {e.mentions && <p className="t fd-small">{e.mentions}</p>}
-      <p className="t fd-small">
-        {e.nom} · Facture {f.numero} · {identiteEntreprise || fmtDate(f.emission)}
-      </p>
-    </footer>
   </article>
   )
 }

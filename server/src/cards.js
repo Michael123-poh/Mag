@@ -14,6 +14,7 @@ export const SCHEMAS = {
       solde: nullable(PALIERS),
       acompte: nullable(PALIERS),
       anciennete: nullable(['recent', '1m', '3m', '6m', '1a', '3a']),
+      activite: z.string().trim().min(2).max(60).nullable().optional(),
     })
     .strict(),
   prestations: z

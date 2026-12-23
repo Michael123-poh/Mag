@@ -35,7 +35,8 @@ export default function ClientNouveau() {
       ville: client.ville ?? '',
       email: client.email ?? '',
       forme: client.forme_juridique ?? '',
-      activite: client.activite ?? '',
+      activite: resource.activites.includes(client.activite) ? client.activite : 'Autre',
+      activiteAutre: resource.activites.includes(client.activite) ? '' : client.activite ?? '',
       pays: country.code,
       numero: number,
       niu: client.niu ?? '',
@@ -47,6 +48,11 @@ export default function ClientNouveau() {
   if (!options || optionsError) return <PageStatus loading={!optionsError} error={optionsError} onRetry={reload} />
 
   const set = (key) => (value) => setV((prev) => ({ ...prev, [key]: value }))
+  const setActivite = (value) => setV((prev) => ({
+    ...prev,
+    activite: value,
+    activiteAutre: value === 'Autre' ? prev.activiteAutre : '',
+  }))
   const errors = tried ? (view === 1 ? checkContact(v) : checkActivite(v)) : {}
 
   const go = (to) => {
@@ -126,8 +132,30 @@ export default function ClientNouveau() {
                   <SelectInput value={v.forme} onChange={set('forme')} options={options.formes} invalid={!!errors.forme} label="Forme juridique" />
                 </Field>
                 <Field label="Activité" error={errors.activite}>
-                  <SelectInput value={v.activite} onChange={set('activite')} options={options.activites} invalid={!!errors.activite} label="Activité" />
+                  <SelectInput value={v.activite} onChange={setActivite} options={options.activites} invalid={!!errors.activite} label="Activité" />
                 </Field>
+                {v.activite === 'Autre' && (
+                  <Field label="Précisez le secteur d’activité" error={errors.activiteAutre} className="nc-full">
+                    <TextInput value={v.activiteAutre} onChange={set('activiteAutre')} invalid={!!errors.activiteAutre} maxLength={60} aria-label="Secteur d’activité personnalisé" />
+                  </Field>
+                )}
+                {!clientId && v.forme && v.forme !== 'Particulier' && (
+                  <>
+                    <p className="t nc-label nc-full">Représentant (facultatif)</p>
+                    <Field label="Nom complet" error={errors.representantNom}>
+                      <TextInput value={v.representantNom} onChange={set('representantNom')} invalid={!!errors.representantNom} maxLength={160} autoComplete="name" aria-label="Nom complet du représentant" />
+                    </Field>
+                    <Field label="Fonction">
+                      <TextInput value={v.representantFonction} onChange={set('representantFonction')} maxLength={100} aria-label="Fonction du représentant" />
+                    </Field>
+                    <Field label="Téléphone">
+                      <TextInput type="tel" value={v.representantTelephone} onChange={set('representantTelephone')} maxLength={30} aria-label="Téléphone du représentant" />
+                    </Field>
+                    <Field label="E-mail" error={errors.representantEmail}>
+                      <TextInput type="email" value={v.representantEmail} onChange={set('representantEmail')} invalid={!!errors.representantEmail} maxLength={160} autoComplete="email" aria-label="E-mail du représentant" />
+                    </Field>
+                  </>
+                )}
                 <Field label="Chiffre D'affaire" className="nc-full">
                   <NumberInput value={v.chiffre} onChange={set('chiffre')} suffix="xaf" maxLength={12} aria-label="Chiffre d'affaire" />
                 </Field>

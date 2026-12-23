@@ -63,26 +63,38 @@ export default function FilterPopup({
           {categories.map((cat) => (
             <div key={cat.key} className={`${prefix}-row flex flex-col`}>
               <p className={`t ${prefix}-cat`}>{cat.label}</p>
-              <div className={`${prefix}-chips flex flex-wrap`}>
-                {cat.options.map((o) => {
-                  const on = value[cat.key] === o.value
-                  return (
-                    <button
-                      key={o.value}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => pick(cat, o.value)}
-                      className={`rounded-xl px-3 py-1.5 transition-colors ${
-                        on
-                          ? 'bg-accent/20 text-gaia-900'
-                          : 'bg-surface text-gaia-900/70 hover:bg-accent/20'
-                      }`}
-                    >
-                      <span className={`t ${prefix}-chip`}>{o.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
+              {cat.type === 'text' ? (
+                <input
+                  type="text"
+                  aria-label={cat.label}
+                  placeholder={cat.placeholder}
+                  maxLength={cat.maxLength}
+                  value={value[cat.key] ?? ''}
+                  onChange={(event) => onChange({ ...value, [cat.key]: event.target.value || null })}
+                  className="w-full max-w-md rounded-xl border border-gaia-200 bg-surface px-4 py-2 text-gaia-900 outline-none focus:border-gaia-500"
+                />
+              ) : (
+                <div className={`${prefix}-chips flex flex-wrap`}>
+                  {cat.options.map((o) => {
+                    const on = value[cat.key] === o.value
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => pick(cat, o.value)}
+                        className={`rounded-xl px-3 py-1.5 transition-colors ${
+                          on
+                            ? 'bg-accent/20 text-gaia-900'
+                            : 'bg-surface text-gaia-900/70 hover:bg-accent/20'
+                        }`}
+                      >
+                        <span className={`t ${prefix}-chip`}>{o.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>

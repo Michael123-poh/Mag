@@ -40,9 +40,17 @@ export const categories = [
       { value: '3a', label: '3 ans' },
     ],
   },
+  {
+    key: 'activite',
+    label: 'Secteur d’activité',
+    type: 'text',
+    placeholder: 'Ex. Commerce, Conseil en énergie',
+    maxLength: 60,
+    allowNone: true,
+  },
 ]
 
-export const defaultFilters = { client: 'tout', process: null, solde: null, acompte: null, anciennete: null }
+export const defaultFilters = { client: 'tout', process: null, solde: null, acompte: null, anciennete: null, activite: null }
 
 // Filtres choisis -> paramètres envoyés à l'API
 export const toParams = (f) => ({
@@ -51,6 +59,7 @@ export const toParams = (f) => ({
   solde: f.solde ?? '',
   acompte: f.acompte ?? '',
   anciennete: f.anciennete ?? '',
+  activite: f.activite ?? '',
 })
 
 const clientText = { tout: 'Tous les clients', entreprise: 'Les entreprises', personne: 'Les personnes' }
@@ -87,6 +96,7 @@ export function cardLabels(f) {
   if (f.solde) parts.push(`solde > ${f.solde}K`)
   if (f.acompte) parts.push(`acompte > ${f.acompte}K`)
   if (f.anciennete) parts.push(cardAnciennete[f.anciennete])
+  if (f.activite) parts.push(`secteur ${f.activite}`)
   return { title: cardType[f.client], caption: parts.length ? parts.join(' · ') : 'sans autre filtre' }
 }
 
@@ -97,6 +107,7 @@ export function summarize(f) {
   if (f.solde) parts.push(`avec un solde supérieur à ${f.solde}K`)
   if (f.acompte) parts.push(`avec un acompte supérieur à ${f.acompte}K`)
   if (f.anciennete) parts.push(ancienneteText[f.anciennete])
+  if (f.activite) parts.push(`du secteur « ${f.activite.trim()} »`)
   const head = clientText[f.client]
   return parts.length ? `${head} ${parts.join(', ')}.` : `${head}, sans autre filtre.`
 }

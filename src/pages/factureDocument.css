@@ -13,15 +13,15 @@
 .fd-page {
   /* ----- Feuille ----- */
   --sheet-w: 210mm;              /* largeur de la feuille (A4 = 210 mm) */
-  --sheet-pad: 16mm 16mm 14mm;   /* marges intérieures (haut, côtés, bas) */
-  --section-gap: 26px;           /* espace entre deux sections */
+  --sheet-pad: 14mm 15mm 12mm;   /* marges intérieures (haut, côtés, bas) */
+  --section-gap: 20px;           /* espace entre deux sections */
   --page-pad: 28px;              /* marge autour de la feuille à l'écran */
 
   /* ----- Couleurs ----- */
   --ink: var(--color-gaia-900);  /* couleur des textes */
   --brand: var(--color-gaia-700);/* titre de la facture, lignes et bandeaux */
-  --soft: #eef3fa;               /* fond des bandeaux et des lignes de total */
-  --line: rgb(9 48 93 / 16%);    /* fins traits qui séparent les lignes */
+  --soft: color-mix(in oklch, var(--color-accent) 23%, var(--color-surface)); /* fond orange des bandeaux et des lignes de total */
+  --line: color-mix(in oklch, var(--color-accent) 38%, transparent); /* fins traits orange qui séparent les lignes */
   --due: var(--color-accent);    /* « Reste à payer » */
 
   /* ----- En-tête ----- */
@@ -29,11 +29,11 @@
   --meta-cols: 4;                /* nombre de colonnes des références (émission, échéance…) */
 
   /* ----- Tableaux ----- */
-  --row-pad: 8px;                /* espace au-dessus / au-dessous d'une ligne de tableau */
+  --row-pad: 7px;                /* espace au-dessus / au-dessous d'une ligne de tableau */
   --group-radius: 12px;          /* arrondi du cadre d'une prestation / d'un projet */
 
   /* ----- Signatures ----- */
-  --sign-h: 70px;                /* hauteur des cases de signature */
+  --sign-h: 48px;                /* espace réservé aux signatures */
 
   min-height: 100vh;
   padding: var(--page-pad) 16px;
@@ -57,10 +57,10 @@
 .fd-group-title { --size: 19px; --weight: 600; --width: 72%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
 .fd-group-total { --size: 20px; --weight: 700; --width: 72%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; white-space: nowrap; }
 .fd-th          { --size: 13px; --weight: 600; --width: 70%; --lh: 1.2; --ls: 0.04em; --x: 0px; --y: 0px; text-transform: uppercase; opacity: 0.6; }
-.fd-td          { --size: 16px; --weight: 400; --width: 72%; --lh: 1.25; --ls: 0em; --x: 0px; --y: 0px; }
+.fd-td          { --size: 16px; --weight: 400; --width: 72%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
 .fd-total-label { --size: 18px; --weight: 500; --width: 72%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
 .fd-total-value { --size: 22px; --weight: 600; --width: 72%; --lh: 1.2; --ls: 0em; --x: 0px; --y: 0px; }
-.fd-words       { --size: 16px; --weight: 400; --width: 72%; --lh: 1.4; --ls: 0em; --x: 0px; --y: 0px; margin-top: 14px; }
+.fd-words       { --size: 16px; --weight: 400; --width: 72%; --lh: 1.3; --ls: 0em; --x: 0px; --y: 0px; margin-top: 10px; }
 .fd-tool        { --size: 17px; --weight: 600; --width: 72%; --lh: 1; --ls: 0em; --x: 0px; --y: 0px; }
 
 /* ==========================================================================
@@ -81,31 +81,31 @@
 
 .fd-sheet   { width: var(--sheet-w); max-width: 100%; min-height: 297mm; margin: 0 auto; padding: var(--sheet-pad); background: #fff; border-radius: 6px; box-shadow: 0 10px 30px rgb(9 48 93 / 14%); display: flex; flex-direction: column; gap: var(--section-gap); }
 
-.fd-head    { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 18px; border-bottom: var(--head-line) solid var(--brand); }
-.fd-company-lines { margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+.fd-head    { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 15px; border-bottom: var(--head-line) solid var(--brand); }
+.fd-company-lines { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; }
 .fd-head-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .fd-pill    { display: inline-block; padding: 4px 14px; border-radius: 9999px; margin-top: 4px; }
-.fd-pill-ok   { background: var(--color-gaia-200); color: var(--color-gaia-900); }
-.fd-pill-part { background: var(--color-gaia-500); color: #fff; }
+.fd-pill-ok   { background: color-mix(in oklch, var(--color-accent) 52%, var(--color-surface)); color: var(--color-gaia-900); }
+.fd-pill-part { background: var(--color-accent); color: #fff; }
 .fd-pill-due  { background: var(--color-danger); color: #fff; }
 
-.fd-meta    { display: grid; grid-template-columns: repeat(var(--meta-cols), minmax(0, 1fr)); gap: 14px 20px; padding: 14px 18px; background: var(--soft); border-radius: var(--group-radius); }
+.fd-meta    { display: grid; grid-template-columns: repeat(var(--meta-cols), minmax(0, 1fr)); gap: 10px 16px; padding: 11px 16px; background: var(--soft); border-radius: var(--group-radius); }
 .fd-meta:empty { display: none; }
 .fd-info    { min-width: 0; }
 .fd-info .fd-value { margin-top: 3px; }
 
-.fd-section { display: flex; flex-direction: column; gap: 12px; break-inside: avoid-page; }
-.fd-section-title { padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--brand); }
+.fd-section { display: flex; flex-direction: column; gap: 10px; break-inside: auto; }
+.fd-section-title { padding-bottom: 5px; border-bottom: 1px solid var(--line); color: var(--brand); }
 .fd-section-num   { display: inline-block; min-width: 1.4em; opacity: 0.55; }
 
-.fd-client  { display: flex; flex-direction: column; gap: 10px; }
-.fd-client-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.fd-client  { display: flex; flex-direction: column; gap: 6px; }
+.fd-client-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
 
 .fd-group   { border: 1px solid var(--line); border-radius: var(--group-radius); overflow: hidden; break-inside: avoid; }
 .fd-group + .fd-group { margin-top: 4px; }
-.fd-group-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 12px 16px; background: var(--soft); }
+.fd-group-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 10px 14px; background: var(--soft); }
 .fd-group-num  { opacity: 0.55; margin-right: 4px; }
-.fd-nodetail   { padding: 12px 16px; }
+.fd-nodetail   { padding: 10px 14px; }
 
 .fd-table   { width: 100%; border-collapse: collapse; }
 .fd-table th, .fd-table td { padding: var(--row-pad) 16px; text-align: left; vertical-align: top; }
@@ -117,7 +117,7 @@
 .fd-section > .fd-table { border: 1px solid var(--line); border-radius: var(--group-radius); overflow: hidden; }
 
 .fd-totals  { width: 55%; margin-left: auto; border-collapse: collapse; }
-.fd-totals td { padding: 8px 14px; }
+.fd-totals td { padding: 6px 12px; }
 .fd-totals tr + tr td { border-top: 1px solid var(--line); }
 .fd-totals .fd-total-value { text-align: right; white-space: nowrap; }
 .fd-total-due td { background: var(--soft); }
@@ -126,15 +126,14 @@
 
 .fd-pay     { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
 
-.fd-sign    { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: auto; padding-top: 10px; break-inside: avoid; }
-.fd-sign-box { height: var(--sign-h); margin-top: 6px; border: 1px dashed var(--line); border-radius: var(--group-radius); }
-.fd-foot    { padding-top: 12px; border-top: 1px solid var(--line); text-align: center; display: flex; flex-direction: column; gap: 4px; }
+.fd-sign    { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; margin-top: auto; padding-top: 6px; break-inside: avoid; }
+.fd-sign-space { height: var(--sign-h); margin-top: 4px; }
 
 @media (max-width: 760px) {
   .fd-page { --meta-cols: 2; }
   .fd-head { flex-direction: column; }
   .fd-head-right { align-items: flex-start; text-align: left; }
-  .fd-client-info, .fd-pay { grid-template-columns: 1fr; }
+  .fd-pay { grid-template-columns: 1fr; }
   .fd-totals { width: 100%; }
   .fd-sheet { overflow-x: auto; }
 }
