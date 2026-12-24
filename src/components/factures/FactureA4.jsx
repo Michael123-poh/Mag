@@ -10,15 +10,16 @@ const STATUT = {
 }
 
 const xaf = (n) => `${fmtMoney(n)} xaf`
-const sansPrefixeAutres = (value) => String(value ?? '').replace(/^Autres?\s*-\s*/i, '').trim()
+const sansPrefixeService = (value) => String(value ?? '').replace(/^(?:Autres?|Conception graphique)\s*-\s*/i, '').trim()
+const estForfait = (detail) => Number(detail.quantite) === 1 && /^(?:Autres?|Conception graphique)\s*-\s*/i.test(String(detail.libelle ?? ''))
 
 function titreGroupe(group) {
   const titre = String(group.titre ?? '').trim()
   if (group.type !== 'prestation') return titre
   if (/^Autres?$/i.test(titre)) {
-    return sansPrefixeAutres(group.details?.[0]?.libelle) || titre
+    return sansPrefixeService(group.details?.[0]?.libelle) || titre
   }
-  return sansPrefixeAutres(titre) || titre
+  return sansPrefixeService(titre) || titre
 }
 
 // Titre numéroté d'une section du document
@@ -132,10 +133,10 @@ export default function FactureA4({ data, proforma = false }) {
                 {g.details.map((d, j) => (
                   <tr key={j}>
                     <td className="t fd-td">
-                      <span className="fd-line-num">2.{i + 1}.{j + 1}</span> {g.type === 'prestation' ? sansPrefixeAutres(d.libelle) : d.libelle}
+                      <span className="fd-line-num">2.{i + 1}.{j + 1}</span> {g.type === 'prestation' ? sansPrefixeService(d.libelle) : d.libelle}
                     </td>
-                    {g.type === 'prestation' && <td className="t fd-td fd-num">{String(d.libelle || '').startsWith('Autres - ') && Number(d.quantite) === 1 ? '—' : fmtMoney(d.quantite)}</td>}
-                    {g.type === 'prestation' && <td className="t fd-td fd-num">{String(d.libelle || '').startsWith('Autres - ') && Number(d.quantite) === 1 ? '—' : fmtMoney(d.prixUnitaire)}</td>}
+                    {g.type === 'prestation' && <td className="t fd-td fd-num">{estForfait(d) ? '—' : fmtMoney(d.quantite)}</td>}
+                    {g.type === 'prestation' && <td className="t fd-td fd-num">{estForfait(d) ? '—' : fmtMoney(d.prixUnitaire)}</td>}
                     <td className="t fd-td fd-num">{fmtMoney(d.total)}</td>
                   </tr>
                 ))}

@@ -66,7 +66,10 @@ export default function PrestationNouveau() {
       tirage: '',
       prixPage: '',
       stockId: '',
-      prixTotal: '',
+      conceptionSousCategorie: '',
+      conceptionModeTarif: 'forfait',
+      conceptionQuantite: '',
+      conceptionPrix: '',
       autreSousCategorie: '',
       autreModeTarif: 'forfait',
       autreQuantite: '',
@@ -195,9 +198,34 @@ export default function PrestationNouveau() {
 
             {view === 2 && v.service === 'conception-graphique' && (
               <div className="nc-grid grid">
-                <Field label="Prix forfaitaire" error={errors.prixTotal} className="nc-full">
-                  <NumberInput value={v.prixTotal} onChange={set('prixTotal')} invalid={!!errors.prixTotal} suffix="xaf" maxLength={10} aria-label="Prix forfaitaire de la conception graphique" />
+                <Field label="Sous-catégorie" error={errors.conceptionSousCategorie} className="nc-full">
+                  <TextInput value={v.conceptionSousCategorie} onChange={set('conceptionSousCategorie')} invalid={!!errors.conceptionSousCategorie} maxLength={120} aria-label="Sous-catégorie de la conception graphique" placeholder="Ex. Logo, affiche, carte de visite…" />
                 </Field>
+                <Field label="Mode de tarification" className="nc-full">
+                  <SelectInput
+                    value={v.conceptionModeTarif}
+                    onChange={set('conceptionModeTarif')}
+                    options={[
+                      { value: 'forfait', label: 'Prix total (forfait)' },
+                      { value: 'unitaire', label: 'Quantité × prix unitaire' },
+                    ]}
+                    label="Mode de tarification de la conception graphique"
+                  />
+                </Field>
+                {v.conceptionModeTarif === 'unitaire' ? (
+                  <>
+                    <Field label="Quantité" error={errors.conceptionQuantite}>
+                      <NumberInput value={v.conceptionQuantite} onChange={set('conceptionQuantite')} invalid={!!errors.conceptionQuantite} maxLength={7} aria-label="Quantité de conception graphique" />
+                    </Field>
+                    <Field label="Prix unitaire" error={errors.conceptionPrix}>
+                      <NumberInput value={v.conceptionPrix} onChange={set('conceptionPrix')} invalid={!!errors.conceptionPrix} suffix="xaf" maxLength={10} aria-label="Prix unitaire de conception graphique" />
+                    </Field>
+                  </>
+                ) : (
+                  <Field label="Prix total" error={errors.conceptionPrix} className="nc-full">
+                    <NumberInput value={v.conceptionPrix} onChange={set('conceptionPrix')} invalid={!!errors.conceptionPrix} suffix="xaf" maxLength={10} aria-label="Prix forfaitaire de la conception graphique" />
+                  </Field>
+                )}
                 <Total total={total} />
               </div>
             )}

@@ -22,11 +22,10 @@ export default function ServiceAdditionForm({ prestationId, onCancel, onAdded })
   const [pages, setPages] = useState('')
   const [prixPage, setPrixPage] = useState('')
   const [prixPageFocus, setPrixPageFocus] = useState(false)
-  const [prixTotal, setPrixTotal] = useState('')
   const [sousCategorie, setSousCategorie] = useState('')
   const [modeTarif, setModeTarif] = useState('forfait')
-  const [quantiteAutre, setQuantiteAutre] = useState('')
-  const [prixAutre, setPrixAutre] = useState('')
+  const [quantiteService, setQuantiteService] = useState('')
+  const [prixService, setPrixService] = useState('')
   const [format, setFormat] = useState('A4')
   const [couleur, setCouleur] = useState('')
   const [tirage, setTirage] = useState('')
@@ -43,11 +42,10 @@ export default function ServiceAdditionForm({ prestationId, onCancel, onAdded })
     setPages('')
     setPrixPage('')
     setPrixPageFocus(false)
-    setPrixTotal('')
     setSousCategorie('')
     setModeTarif('forfait')
-    setQuantiteAutre('')
-    setPrixAutre('')
+    setQuantiteService('')
+    setPrixService('')
     setCouleur('')
     setFormat('A4')
     setTirage('')
@@ -67,16 +65,22 @@ export default function ServiceAdditionForm({ prestationId, onCancel, onAdded })
       if (!(Number(pages) >= 1) || !(Number(prixPage) >= 1)) return setError('Indiquez le nombre de pages et le prix par page.')
       body = { service, pages: Number(pages), prix_page: Number(prixPage) }
     } else if (service === 'conception-graphique') {
-      if (!(Number(prixTotal) >= 1)) return setError('Indiquez le prix forfaitaire.')
-      body = { service, prix_total: Number(prixTotal) }
+      if (!sousCategorie.trim()) return setError('Indiquez la sous-catégorie de la conception graphique.')
+      if (modeTarif === 'unitaire') {
+        if (!(Number(quantiteService) >= 1) || !(Number(prixService) >= 1)) return setError('Indiquez la quantité et le prix unitaire.')
+        body = { service, sous_categorie: sousCategorie.trim(), mode_tarif: modeTarif, quantite: Number(quantiteService), prix_unitaire: Number(prixService) }
+      } else {
+        if (!(Number(prixService) >= 1)) return setError('Indiquez le prix total.')
+        body = { service, sous_categorie: sousCategorie.trim(), mode_tarif: modeTarif, prix_total: Number(prixService) }
+      }
     } else if (service === 'autre') {
       if (!sousCategorie.trim()) return setError('Indiquez la sous-catégorie du service.')
       if (modeTarif === 'unitaire') {
-        if (!(Number(quantiteAutre) >= 1) || !(Number(prixAutre) >= 1)) return setError('Indiquez la quantité et le prix unitaire.')
-        body = { service, sous_categorie: sousCategorie.trim(), mode_tarif: modeTarif, quantite: Number(quantiteAutre), prix_unitaire: Number(prixAutre) }
+        if (!(Number(quantiteService) >= 1) || !(Number(prixService) >= 1)) return setError('Indiquez la quantité et le prix unitaire.')
+        body = { service, sous_categorie: sousCategorie.trim(), mode_tarif: modeTarif, quantite: Number(quantiteService), prix_unitaire: Number(prixService) }
       } else {
-        if (!(Number(prixAutre) >= 1)) return setError('Indiquez le prix total.')
-        body = { service, sous_categorie: sousCategorie.trim(), mode_tarif: modeTarif, prix_total: Number(prixAutre) }
+        if (!(Number(prixService) >= 1)) return setError('Indiquez le prix total.')
+        body = { service, sous_categorie: sousCategorie.trim(), mode_tarif: modeTarif, prix_total: Number(prixService) }
       }
     } else if (service === 'impression') {
       if (!lignes.length) return setError('Ajoutez au moins un produit.')
@@ -151,9 +155,36 @@ export default function ServiceAdditionForm({ prestationId, onCancel, onAdded })
         )}
 
         {service === 'conception-graphique' && (
-          <Field label="Prix forfaitaire" className="nc-full">
-            <NumberInput value={prixTotal} onChange={setPrixTotal} suffix="xaf" maxLength={10} aria-label="Prix forfaitaire de la conception" />
-          </Field>
+          <>
+            <Field label="Sous-catégorie" className="nc-full">
+              <TextInput value={sousCategorie} onChange={setSousCategorie} maxLength={120} aria-label="Sous-catégorie de la conception graphique" placeholder="Ex. Logo, affiche, carte de visite…" />
+            </Field>
+            <Field label="Mode de tarification" className="nc-full">
+              <SelectInput
+                value={modeTarif}
+                onChange={setModeTarif}
+                options={[
+                  { value: 'forfait', label: 'Prix total (forfait)' },
+                  { value: 'unitaire', label: 'Quantité × prix unitaire' },
+                ]}
+                label="Mode de tarification de la conception graphique"
+              />
+            </Field>
+            {modeTarif === 'unitaire' ? (
+              <>
+                <Field label="Quantité">
+                  <NumberInput value={quantiteService} onChange={setQuantiteService} maxLength={7} aria-label="Quantité de conception graphique" />
+                </Field>
+                <Field label="Prix unitaire">
+                  <NumberInput value={prixService} onChange={setPrixService} suffix="xaf" maxLength={10} aria-label="Prix unitaire de conception graphique" />
+                </Field>
+              </>
+            ) : (
+              <Field label="Prix total" className="nc-full">
+                <NumberInput value={prixService} onChange={setPrixService} suffix="xaf" maxLength={10} aria-label="Prix forfaitaire de la conception graphique" />
+              </Field>
+            )}
+          </>
         )}
 
         {service === 'autre' && (
@@ -175,15 +206,15 @@ export default function ServiceAdditionForm({ prestationId, onCancel, onAdded })
             {modeTarif === 'unitaire' ? (
               <>
                 <Field label="Quantité">
-                  <NumberInput value={quantiteAutre} onChange={setQuantiteAutre} maxLength={7} aria-label="Quantité du service Autres" />
+                  <NumberInput value={quantiteService} onChange={setQuantiteService} maxLength={7} aria-label="Quantité du service Autres" />
                 </Field>
                 <Field label="Prix unitaire">
-                  <NumberInput value={prixAutre} onChange={setPrixAutre} suffix="xaf" maxLength={10} aria-label="Prix unitaire du service Autres" />
+                  <NumberInput value={prixService} onChange={setPrixService} suffix="xaf" maxLength={10} aria-label="Prix unitaire du service Autres" />
                 </Field>
               </>
             ) : (
               <Field label="Prix total" className="nc-full">
-                <NumberInput value={prixAutre} onChange={setPrixAutre} suffix="xaf" maxLength={10} aria-label="Prix total du service Autres" />
+                <NumberInput value={prixService} onChange={setPrixService} suffix="xaf" maxLength={10} aria-label="Prix total du service Autres" />
               </Field>
             )}
           </>

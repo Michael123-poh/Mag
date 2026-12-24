@@ -118,7 +118,7 @@ const FROM = `FROM prestations p
          JOIN types_prestation tp ON tp.id = p.type_prestation_id`
 
 // ----- Création d'une prestation (formulaire en plusieurs parties) -----------------------------------
-// Services : photocopie (prix/page), mise en page (pages x prix), conception (forfait) et impression (grille des tarifs).
+// Services : photocopie, mise en page, conception graphique et impression.
 const SERVICES = { photocopie: 'Photocopie', 'mise-en-page': 'Mise en page', impression: 'Impression', 'conception-graphique': 'Conception Graphique', autre: 'Autres' }
 let prestationRepresentantColumn
 
@@ -156,6 +156,22 @@ const AutreService = z.object({
   prix_unitaire: z.number().int().min(1).max(100_000_000).optional(),
   prix_total: z.number().int().min(1).max(100_000_000).optional(),
 })
+const ConceptionService = z.object({
+  service: z.literal('conception-graphique'),
+  sous_categorie: z.string().trim().min(1).max(120),
+  mode_tarif: z.enum(['forfait', 'unitaire']),
+  quantite: z.number().int().min(1).max(1_000_000).optional(),
+  prix_unitaire: z.number().int().min(1).max(100_000_000).optional(),
+  prix_total: z.number().int().min(1).max(100_000_000).optional(),
+})
+const ConceptionLegacyService = z.object({
+  service: z.literal('conception-graphique'),
+  sous_categorie: z.string().trim().min(1).max(120).optional(),
+  mode_tarif: z.enum(['forfait', 'unitaire']).optional(),
+  quantite: z.number().int().min(1).max(1_000_000).optional(),
+  prix_unitaire: z.number().int().min(1).max(100_000_000).optional(),
+  prix_total: z.number().int().min(1).max(100_000_000).optional(),
+})
 const validerAutreService = (service, ctx) => {
   if (service.service !== 'autre') return
   if (service.mode_tarif === 'unitaire') {
@@ -164,6 +180,24 @@ const validerAutreService = (service, ctx) => {
   } else if (service.prix_total === undefined) {
     ctx.addIssue({ code: 'custom', path: ['prix_total'], message: 'Prix forfaitaire requis' })
   }
+}
+const validerConceptionService = (service, ctx) => {
+  if (service.service !== 'conception-graphique') return
+  if (!service.mode_tarif) {
+    if (service.prix_total === undefined) ctx.addIssue({ code: 'custom', path: ['prix_total'], message: 'Prix forfaitaire requis' })
+    return
+  }
+  if (!service.sous_categorie) ctx.addIssue({ code: 'custom', path: ['sous_categorie'], message: 'Sous-catégorie requise' })
+  if (service.mode_tarif === 'unitaire') {
+    if (service.quantite === undefined) ctx.addIssue({ code: 'custom', path: ['quantite'], message: 'Quantité requise' })
+    if (service.prix_unitaire === undefined) ctx.addIssue({ code: 'custom', path: ['prix_unitaire'], message: 'Prix unitaire requis' })
+  } else if (service.prix_total === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['prix_total'], message: 'Prix forfaitaire requis' })
+  }
+}
+const validerService = (service, ctx) => {
+  validerAutreService(service, ctx)
+  validerConceptionService(service, ctx)
 }
 const ServiceInput = z.discriminatedUnion('service', [
   z.object({
@@ -180,10 +214,7 @@ const ServiceInput = z.discriminatedUnion('service', [
     pages: z.number().int().min(1).max(100_000),
     prix_page: z.number().int().min(1).max(100_000_000),
   }),
-  z.object({
-    service: z.literal('conception-graphique'),
-    prix_total: z.number().int().min(1).max(100_000_000),
-  }),
+  ConceptionService,
   z.object({
     service: z.literal('impression'),
     lignes: z
@@ -199,14 +230,14 @@ const ServiceInput = z.discriminatedUnion('service', [
       .max(30),
   }),
   AutreService,
-]).superRefine(validerAutreService)
+]).superRefine(validerService)
 const LegacyPrestation = z.discriminatedUnion('service', [
   z.object({ ...commun, service: z.literal('photocopie'), pages: z.number().int().min(1).max(1_000_000), couleur: z.enum(COULEURS), format: z.enum(FORMATS), tirage: z.enum(TIRAGES), prix_page: z.number().int().min(1).max(100_000_000).optional(), stock_id: z.number().int().positive().nullable().optional() }),
   z.object({ ...commun, service: z.literal('mise-en-page'), pages: z.number().int().min(1).max(100_000), prix_page: z.number().int().min(1).max(100_000_000) }),
-  z.object({ ...commun, service: z.literal('conception-graphique'), prix_total: z.number().int().min(1).max(100_000_000) }),
+  z.object({ ...commun, ...ConceptionLegacyService.shape }),
   z.object({ ...commun, service: z.literal('impression'), lignes: z.array(z.object({ tarif_id: z.number().int().positive(), quantite: z.number().int().min(1).max(1_000_000), prix: z.number().int().min(0).max(100_000_000).optional(), stock_id: z.number().int().positive().nullable().optional() })).min(1).max(30) }),
   z.object({ ...commun, ...AutreService.shape }),
-]).superRefine(validerAutreService)
+]).superRefine(validerService)
 const NewPrestation = z.union([
   z.object({ ...commun, services: z.array(ServiceInput).min(1).max(10) }),
   LegacyPrestation,
@@ -252,7 +283,21 @@ async function lignesDuService(service) {
     return [{ service_key, tarif_id: null, libelle: 'Mise en page', couleur: null, format: null, tirage: null, quantite: service.pages, prix: service.prix_page, stock_id: null }]
   }
   if (service.service === 'conception-graphique') {
-    return [{ service_key, tarif_id: null, libelle: 'Conception graphique', couleur: null, format: null, tirage: null, quantite: 1, prix: service.prix_total, stock_id: null }]
+    const forfait = (service.mode_tarif ?? 'forfait') === 'forfait'
+    const quantite = forfait ? 1 : service.quantite
+    const prix = forfait ? service.prix_total : service.prix_unitaire
+    const sousCategorie = String(service.sous_categorie ?? '').trim()
+    return [{
+      service_key,
+      tarif_id: null,
+      libelle: sousCategorie ? `Conception graphique - ${sousCategorie}` : 'Conception graphique',
+      couleur: null,
+      format: null,
+      tirage: null,
+      quantite,
+      prix,
+      stock_id: null,
+    }]
   }
   if (service.service === 'autre') {
     const forfait = service.mode_tarif === 'forfait'
@@ -297,6 +342,11 @@ async function lignesDuService(service) {
     grouped.set(key, current)
   }
   return [...grouped.values()]
+}
+
+function resumeConception(service) {
+  const designation = ['Conception graphique', service.sous_categorie].filter(Boolean).join(' · ')
+  return service.mode_tarif === 'unitaire' ? `${service.quantite} × ${designation}` : designation
 }
 
 // Listes et prix proposés par le formulaire (les prix viennent de la grille, jamais du navigateur)
@@ -409,9 +459,9 @@ router.post('/', async (req, res, next) => {
       resume = `${p.pages} pages`
       quantite = p.pages
     } else if (p.service === 'conception-graphique') {
-      lignes = [{ tarif_id: null, stock_id: null, libelle: 'Conception graphique', couleur: null, format: null, tirage: null, quantite: 1, prix: p.prix_total }]
-      resume = 'Conception graphique'
-      quantite = 1
+      lignes = await lignesDuService(p)
+      resume = resumeConception(p)
+      quantite = lignes[0].quantite
     } else if (p.service === 'autre') {
       lignes = await lignesDuService(p)
       const line = lignes[0]
@@ -450,8 +500,8 @@ router.post('/', async (req, res, next) => {
         lignes.push({ service_key: service.service, tarif_id: null, libelle: 'Mise en page', couleur: null, format: null, tirage: null, quantite: service.pages, prix: service.prix_page, stock_id: null })
         resume += ` · ${service.pages} pages`
       } else if (service.service === 'conception-graphique') {
-        lignes.push({ service_key: service.service, tarif_id: null, libelle: 'Conception graphique', couleur: null, format: null, tirage: null, quantite: 1, prix: service.prix_total, stock_id: null })
-        resume += ' · Conception graphique'
+        lignes.push(...(await lignesDuService(service)))
+        resume += ` · ${resumeConception(service)}`
       } else if (service.service === 'autre') {
         lignes.push(...(await lignesDuService(service)))
         resume += service.mode_tarif === 'forfait'

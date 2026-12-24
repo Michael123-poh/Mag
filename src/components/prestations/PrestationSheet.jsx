@@ -426,7 +426,7 @@ export default function PrestationSheet({ id, ids = [], onOpen, onClose, onChang
                         <div className="min-w-0">
                           <p className="t pr-sheet-line-name">{l.libelle}</p>
                           <p className="t pr-sheet-line-sub text-gaia-700/70">
-                            {String(l.libelle || '').startsWith('Autres - ') && Number(l.quantite) === 1
+                            {Number(l.quantite) === 1 && /^(?:Autres?|Conception graphique)\s*-\s*/i.test(String(l.libelle || ''))
                               ? 'Prix forfaitaire'
                               : `${fmtMoney(l.quantite)} × ${fmtMoney(l.prix)} xaf`}
                           </p>

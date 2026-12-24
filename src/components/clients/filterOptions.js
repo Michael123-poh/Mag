@@ -43,7 +43,6 @@ export const categories = [
   {
     key: 'activite',
     label: 'Secteur d’activité',
-    type: 'select',
     options: [],
     allowNone: true,
   },

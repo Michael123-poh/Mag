@@ -37,17 +37,19 @@
 .tk-rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 0.35mm dashed var(--ink); }
 .tk-details { display: flex; flex-direction: column; gap: 2.2mm; }
 .tk-row { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; }
-.tk-columns { padding-bottom: 1.3mm; border-bottom: 0.3mm dashed var(--ink); }
+.tk-columns { display: grid; grid-template-columns: minmax(0, 1fr) 20mm; column-gap: 2mm; padding-bottom: 1.3mm; border-bottom: 0.3mm dashed var(--ink); }
 .tk-column-title { font-size: 9.5px; font-weight: 800; line-height: 1; }
 .tk-amount { flex: 0 0 auto; white-space: nowrap; text-align: right; }
 .tk-groups { display: flex; flex-direction: column; gap: 7.1mm; }
 .tk-group { display: flex; flex-direction: column; gap: 1.4mm; }
 .tk-operation { display: flex; flex-direction: column; gap: 0.45mm; }
+.tk-item-row { display: grid; grid-template-columns: minmax(0, 1fr) 20mm; column-gap: 2mm; align-items: start; }
 .tk-item { min-width: 0; font-size: 13px; line-height: 1; overflow-wrap: anywhere; }
 .tk-item-amount { font-size: 11.7px; line-height: 1; }
 .tk-detail-lines { display: flex; flex-direction: column; gap: 0.3mm; }
+.tk-detail-lines > .tk-small, .tk-operation-specs { max-width: calc(100% - 22mm); }
 .tk-operation-line { display: flex; flex-direction: column; gap: 0.15mm; }
-.tk-operation-heading { align-items: baseline; gap: 1mm; }
+.tk-operation-heading { display: grid; grid-template-columns: minmax(0, 1fr) 20mm; column-gap: 2mm; align-items: baseline; }
 .tk-operation-heading > .tk-small:first-child { min-width: 0; }
 .tk-operation-calculation { padding-left: 0; }
 .tk-totals { display: flex; flex-direction: column; gap: 0.8mm; }

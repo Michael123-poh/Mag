@@ -10,7 +10,10 @@ export const emptyPrestation = {
   tirage: '', // photocopie : Recto ou Recto/Verso
   prixPage: '', // photocopie : prix par page modifiable, et prix de mise en page
   stockId: '', // consommable choisi (vide = produit par défaut du format)
-  prixTotal: '', // conception graphique : forfait
+  conceptionSousCategorie: '',
+  conceptionModeTarif: 'forfait',
+  conceptionQuantite: '',
+  conceptionPrix: '',
   autreSousCategorie: '',
   autreModeTarif: 'forfait',
   autreQuantite: '',
@@ -40,7 +43,13 @@ export function checkStep(view, v) {
       if (!(Number(v.pages) >= 1)) e.pages = 'Indiquez le nombre de pages'
       if (!(Number(v.prixPage) >= 1)) e.prixPage = 'Indiquez le prix de la page'
     } else if (v.service === 'conception-graphique') {
-      if (!(Number(v.prixTotal) >= 1)) e.prixTotal = 'Indiquez le prix forfaitaire de la conception'
+      if (!v.conceptionSousCategorie.trim()) e.conceptionSousCategorie = 'Indiquez la sous-catégorie'
+      if (v.conceptionModeTarif === 'unitaire') {
+        if (!(Number(v.conceptionQuantite) >= 1)) e.conceptionQuantite = 'Indiquez la quantité'
+        if (!(Number(v.conceptionPrix) >= 1)) e.conceptionPrix = 'Indiquez le prix unitaire'
+      } else if (!(Number(v.conceptionPrix) >= 1)) {
+        e.conceptionPrix = 'Indiquez le prix forfaitaire'
+      }
     } else if (v.service === 'autre') {
       if (!v.autreSousCategorie.trim()) e.autreSousCategorie = 'Indiquez la sous-catégorie'
       if (v.autreModeTarif === 'unitaire') {
@@ -72,8 +81,17 @@ export function linesOf(v, prixPhotocopie) {
       return [{ label: 'Mise en page', quantite: q, prix: p, total: q * p }]
     }
     if (service.service === 'conception-graphique') {
-      const p = Number(service.prix_total) || Number(service.prixTotal) || 0
-      return [{ label: 'Conception graphique', quantite: 1, prix: p, total: p }]
+      const mode = service.conceptionModeTarif ?? service.mode_tarif ?? 'forfait'
+      const quantite = mode === 'unitaire' ? Number(service.conceptionQuantite ?? service.quantite) || 0 : 1
+      const prix = Number(service.conceptionPrix ?? (mode === 'unitaire' ? service.prix_unitaire : service.prix_total) ?? service.prixTotal) || 0
+      const sousCategorie = service.conceptionSousCategorie ?? service.sous_categorie ?? ''
+      return [{
+        label: sousCategorie ? `Conception graphique · ${sousCategorie}` : 'Conception graphique',
+        quantite,
+        prix,
+        total: quantite * prix,
+        mode,
+      }]
     }
     if (service.service === 'autre') {
       const mode = service.autreModeTarif ?? service.mode_tarif
@@ -98,7 +116,12 @@ export function toBody(v, prixPhotocopie) {
 export function serviceBody(v, prixPhotocopie = 0) {
   if (v.service === 'photocopie') return { service: v.service, pages: Number(v.pages), couleur: v.couleur, format: v.format, tirage: v.tirage, prix_page: Number(v.prixPage || v.prix_page || prixPhotocopie), stock_id: Number(v.stockId || v.stock_id) || null }
   if (v.service === 'mise-en-page') return { service: v.service, pages: Number(v.pages), prix_page: Number(v.prixPage) }
-  if (v.service === 'conception-graphique') return { service: v.service, prix_total: Number(v.prixTotal) }
+  if (v.service === 'conception-graphique') {
+    const body = { service: v.service, sous_categorie: v.conceptionSousCategorie.trim(), mode_tarif: v.conceptionModeTarif }
+    return v.conceptionModeTarif === 'unitaire'
+      ? { ...body, quantite: Number(v.conceptionQuantite), prix_unitaire: Number(v.conceptionPrix) }
+      : { ...body, prix_total: Number(v.conceptionPrix) }
+  }
   if (v.service === 'autre') {
     const body = { service: v.service, sous_categorie: v.autreSousCategorie.trim(), mode_tarif: v.autreModeTarif }
     return v.autreModeTarif === 'unitaire'

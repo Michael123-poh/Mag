@@ -78,7 +78,7 @@
    --cat-gap = espace entre le nom de la catégorie et ses filtres · --chip-indent = retrait des filtres
    par rapport au nom de la catégorie (0 = alignés à gauche) · --chip-gap = espace entre les petites cartes */
 .cl-pop       { --pop-w: 900px; --row-gap: 18px; --cat-gap: 8px; --chip-indent: 28px; --chip-gap: 8px; }
-.cl-pop-panel { max-width: var(--pop-w); }
+.cl-pop-panel { max-width: var(--pop-w); max-height: 90vh; overflow-y: auto; }
 .cl-pop-rows  { row-gap: var(--row-gap); }
 .cl-pop-row   { row-gap: var(--cat-gap); }
 .cl-pop-chips { gap: var(--chip-gap); padding-left: var(--chip-indent); }

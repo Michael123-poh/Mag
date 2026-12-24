@@ -5,6 +5,7 @@ import { fmtMoney } from '../../lib/format.js'
 import { nombreEnLettres } from '../../lib/nombreEnLettres.js'
 
 const upper = (value) => String(value ?? '').toLocaleUpperCase('fr')
+const estForfait = (detail) => Number(detail.quantite) === 1 && /^(?:Autres?|Conception graphique)\s*-\s*/i.test(String(detail.libelle ?? ''))
 
 function Money({ value }) {
   return <>{new Intl.NumberFormat('en-US').format(Math.round(Number(value) || 0))}<span className="tk-currency">FCFA</span></>
@@ -159,7 +160,7 @@ export default function FactureTicket({ data, proforma = false }) {
                             </div>
                           )}
                           {!sousOperations && detail.caracteristiques && <p className="t tk-small tk-operation-specs">{upper(detail.caracteristiques)}</p>}
-                          {!(String(detail.libelle || '').startsWith('Autres - ') && Number(detail.quantite) === 1) && (
+                          {!estForfait(detail) && (
                             <p className="t tk-small tk-operation-calculation">{fmtMoney(detail.quantite)}U X {fmtMoney(detail.prixUnitaire)}XAF</p>
                           )}
                         </div>
